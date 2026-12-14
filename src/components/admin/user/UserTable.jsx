@@ -4,8 +4,11 @@
 
 import { ChevronLeft, ChevronRight, Eye, Filter, Search, Trash2 } from 'lucide-react';
 import React from 'react';
+import { Pencil } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function UserTable({ search, setSearch, companies, loading, setOpenFilter, setPage, page, limit, setLimit, total, totalPages }) {
+    const router = useRouter();
     return (
         <div className="flex flex-col gap-1 rounded-lg bg-white shadow-md">
             <div className="flex flex-col items-center justify-between gap-2 border-b border-gray-300 px-2 py-1 md:flex-row">
@@ -117,13 +120,12 @@ export default function UserTable({ search, setSearch, companies, loading, setOp
 
                                     <td className="px-2 py-2">
                                         <span
-                                            className={`rounded-full px-3 py-1 text-sm capitalize ${
-                                                company.status === 'active'
-                                                    ? 'bg-green-100 text-green-700'
-                                                    : company.status === 'blocked'
-                                                      ? 'bg-red-100 text-red-700'
-                                                      : 'bg-gray-200 text-gray-700'
-                                            }`}
+                                            className={`rounded-full px-3 py-1 text-sm capitalize ${company.status === 'active'
+                                                ? 'bg-green-100 text-green-700'
+                                                : company.status === 'blocked'
+                                                    ? 'bg-red-100 text-red-700'
+                                                    : 'bg-gray-200 text-gray-700'
+                                                }`}
                                         >
                                             {company.status}
                                         </span>
@@ -138,8 +140,12 @@ export default function UserTable({ search, setSearch, companies, loading, setOp
                                     </td>
 
                                     <td className="flex gap-1 px-2 py-2">
-                                        <button className="rounded-md bg-blue-500 p-2 text-white transition-colors hover:bg-blue-600">
-                                            <Eye size={18} />
+                                        <button
+                                            onClick={() => router.push(`/admin/users/edit/${company._id}`)}
+                                            title="Edit Company"
+                                            className="rounded-md bg-blue-500 p-2 text-white transition-colors hover:bg-blue-600"
+                                        >
+                                            <Pencil size={18} />
                                         </button>
                                         <button className="rounded-md bg-red-500 p-2 text-white transition-colors hover:bg-red-600">
                                             <Trash2 size={18} />

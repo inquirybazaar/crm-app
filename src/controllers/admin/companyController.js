@@ -35,78 +35,122 @@ export const createCompanyUser = async (request) => {
             userEmail,
             userPhone,
             password,
-            role,
 
             companyName,
             website,
-            crmDomain,
-            plan,
+            plan = 'free',
         } = body;
 
         const token = request.cookies.get(ENV.ADMIN_COOKIE_NAME)?.value;
 
         if (!token) {
-            return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+            return NextResponse.json(
+                { success: false, message: 'Unauthorized' },
+                { status: 401 }
+            );
         }
 
         const decoded = jwt.verify(token, ENV.JWT_ADMIN_SECRET);
         const adminId = decoded.id;
+
+        const validPlans = {
+            free: 1,
+            starter: 3,
+            growth: 5,
+            pro: 10,
+            elite: 20,
+        };
+
+        if (
+            !userName?.trim() ||
+            !userEmail?.trim() ||
+            !password ||
+            !companyName?.trim() ||
+            !website?.trim()
+        ) {
+            return NextResponse.json(
+                { success: false, message: 'Required fields missing' },
+                { status: 400 }
+            );
+        }
+
+        if (!Object.hasOwn(validPlans, plan)) {
+            return NextResponse.json(
+                { success: false, message: 'Invalid subscription plan' },
+                { status: 400 }
+            );
+        }
+
+        const email = userEmail.trim().toLowerCase();
         const finalDomain = generateCrmDomain(website);
 
-        if (!userName || !userEmail || !password || !companyName || !website || !finalDomain) {
-            return NextResponse.json({ success: false, message: 'Required fields missing' }, { status: 400 });
-        }
+        // Automatically assign employee limit
+        const maxEmployees = validPlans[plan];
 
         // Check existing user
-        const existingUser = await User.findOne({ email: userEmail.toLowerCase() });
+        const existingUser = await User.findOne({ email });
+
         if (existingUser) {
-            return NextResponse.json({ success: false, message: 'User email already exists' }, { status: 409 });
+            return NextResponse.json(
+                { success: false, message: 'User email already exists' },
+                { status: 409 }
+            );
         }
 
-        // Check company
+        // Check existing company
         const existingCompany = await Company.findOne({
-            $or: [{ email: userEmail.toLowerCase() }, { website }, { crmDomain }],
+            $or: [
+                { email },
+                { website: website.trim() },
+                { crmDomain: finalDomain },
+            ],
         });
+
         if (existingCompany) {
-            return NextResponse.json({ success: false, message: 'Company already exists' }, { status: 409 });
+            return NextResponse.json(
+                { success: false, message: 'Company already exists' },
+                { status: 409 }
+            );
         }
 
         // Create Company
         const company = await Company.create({
-            name: companyName,
-            email: userEmail.toLowerCase(),
+            name: companyName.trim(),
+            email,
             phone: userPhone,
-            website,
+            website: website.trim(),
             crmDomain: finalDomain,
             plan,
+            maxEmployees,
             createdBy: adminId,
         });
 
-        const companyId = company?._id;
+        const companyId = company._id;
 
+        // Admin permissions
         const adminPermissions = PERMISSION_MODULES.map((module) => ({
             module: module.key,
             actions: module.actions,
             scope: 'all',
         }));
 
+        // Create Admin Role
         const adminRole = await Role.create({
             companyId,
             name: 'Admin',
             description: 'Full access to the company CRM',
-
             permissions: adminPermissions,
-
             isSystemRole: true,
             createdBy: null,
         });
 
+        // Hash password
         const hashedPassword = await hashPassword(password);
 
         // Create Company Admin
         await User.create({
-            name: userName,
-            email: userEmail.toLowerCase(),
+            name: userName.trim(),
+            email,
             phone: userPhone,
             password: hashedPassword,
             roleId: adminRole._id,
@@ -117,13 +161,22 @@ export const createCompanyUser = async (request) => {
             {
                 success: true,
                 message: 'Company and user created successfully',
-                data: { companyId },
+                data: {
+                    companyId,
+                    plan,
+                    maxEmployees,
+                },
             },
             { status: 201 }
         );
+
     } catch (error) {
         console.log(error);
-        return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+
+        return NextResponse.json(
+            { success: false, message: error.message },
+            { status: 500 }
+        );
     }
 };
 
