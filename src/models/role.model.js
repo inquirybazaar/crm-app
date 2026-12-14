@@ -1,58 +1,66 @@
-import mongoose from "mongoose";
+// src/models/role.model.js
 
-const PermissionSchema = new mongoose.Schema({
-    module: {
-        type: String,
-        required: true,
-    },
+import mongoose from 'mongoose';
 
-    actions: {
-        type: [String],
-        default: [],
-    },
+const PermissionSchema = new mongoose.Schema(
+    {
+        module: {
+            type: String,
+            required: true,
+        },
 
-    scope: {
-        type: String,
-        enum: ["own", "team", "all"],
-        default: "own",
-    },
-}, { _id: false, });
+        actions: {
+            type: [String],
+            default: [],
+        },
 
-const RoleSchema = new mongoose.Schema({
-    companyId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Company",
-        required: true,
-        index: true,
+        scope: {
+            type: String,
+            enum: ['own', 'team', 'all'],
+            default: 'own',
+        },
     },
+    { _id: false }
+);
 
-    name: {
-        type: String,
-        required: true,
-        trim: true,
-    },
+const RoleSchema = new mongoose.Schema(
+    {
+        companyId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Company',
+            required: true,
+            index: true,
+        },
 
-    description: {
-        type: String,
-        trim: true,
-        default: "",
-    },
+        name: {
+            type: String,
+            required: true,
+            trim: true,
+        },
 
-    permissions: {
-        type: [PermissionSchema],
-        default: [],
-    },
+        description: {
+            type: String,
+            trim: true,
+            default: '',
+        },
 
-    isSystemRole: {
-        type: Boolean,
-        default: false,
-    },
+        permissions: {
+            type: [PermissionSchema],
+            default: [],
+        },
 
-    createdBy: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        isSystemRole: {
+            type: Boolean,
+            default: false,
+        },
+
+        createdBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+        },
     },
-}, { timestamps: true, });
+    { timestamps: true }
+);
 
 RoleSchema.index({ companyId: 1, name: 1 }, { unique: true });
-export default mongoose.models.Role || mongoose.model("Role", RoleSchema);
+export default mongoose.models.Role || mongoose.model('Role', RoleSchema);

@@ -1,4 +1,6 @@
-import { GoogleAdsApi } from "google-ads-api";
+// src/lib/google/googleAds.js
+
+import { GoogleAdsApi } from 'google-ads-api';
 
 const googleAdsClient = new GoogleAdsApi({
     client_id: process.env.GOOGLE_CLIENT_ID,

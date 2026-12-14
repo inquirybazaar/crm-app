@@ -1,84 +1,89 @@
-import mongoose from "mongoose";
+// src/models/integration.model.js
 
-const IntegrationSchema = new mongoose.Schema({
-    companyId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Company",
-        required: true,
-        index: true,
-    },
+import mongoose from 'mongoose';
 
-    provider: {
-        type: String,
-        required: true,
-        enum: ["meta", "google_ads", "whatsapp", "marketplace", "website", "calling",],
-    },
-
-    status: {
-        type: String,
-        enum: ["connected", "disconnected", "error", "pending",],
-        default: "connected",
-    },
-
-    credentials: {
-        accessToken: {
-            type: String,
-            default: null,
+const IntegrationSchema = new mongoose.Schema(
+    {
+        companyId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Company',
+            required: true,
+            index: true,
         },
 
-        refreshToken: {
+        provider: {
             type: String,
-            default: null,
+            required: true,
+            enum: ['meta', 'google_ads', 'whatsapp', 'marketplace', 'website', 'calling'],
         },
 
-        apiKey: {
+        status: {
             type: String,
-            default: null,
+            enum: ['connected', 'disconnected', 'error', 'pending'],
+            default: 'connected',
         },
 
-        apiSecret: {
-            type: String,
-            default: null,
+        credentials: {
+            accessToken: {
+                type: String,
+                default: null,
+            },
+
+            refreshToken: {
+                type: String,
+                default: null,
+            },
+
+            apiKey: {
+                type: String,
+                default: null,
+            },
+
+            apiSecret: {
+                type: String,
+                default: null,
+            },
+
+            expiresAt: {
+                type: Date,
+                default: null,
+            },
         },
 
-        expiresAt: {
+        account: {
+            id: {
+                type: String,
+                default: null,
+            },
+
+            name: {
+                type: String,
+                default: null,
+            },
+        },
+
+        metadata: {
+            type: mongoose.Schema.Types.Mixed,
+            default: {},
+        },
+
+        connectedAt: {
             type: Date,
             default: null,
         },
-    },
 
-    account: {
-        id: {
-            type: String,
+        lastSyncAt: {
+            type: Date,
             default: null,
         },
 
-        name: {
+        errorMessage: {
             type: String,
             default: null,
         },
     },
-
-    metadata: {
-        type: mongoose.Schema.Types.Mixed,
-        default: {},
-    },
-
-    connectedAt: {
-        type: Date,
-        default: null,
-    },
-
-    lastSyncAt: {
-        type: Date,
-        default: null,
-    },
-
-    errorMessage: {
-        type: String,
-        default: null,
-    },
-}, { timestamps: true, });
+    { timestamps: true }
+);
 
 IntegrationSchema.index({ companyId: 1, provider: 1 }, { unique: true });
-export default mongoose.models.Integration || mongoose.model("Integration", IntegrationSchema);
+export default mongoose.models.Integration || mongoose.model('Integration', IntegrationSchema);

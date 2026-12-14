@@ -1,9 +1,11 @@
-"use client";
+// src/app/organization-settings/page.jsx
 
-import Navbar from "@/components/user/Navbar";
-import Sidebar from "@/components/user/Sidebar";
-import OrgSetting from "./OrgSetting";
-import Stickyfooter from "@/components/user/Stickyfooter";
+'use client';
+
+import Navbar from '@/components/user/Navbar';
+import Sidebar from '@/components/user/Sidebar';
+import OrgSetting from './OrgSetting';
+import Stickyfooter from '@/components/user/Stickyfooter';
 
 export default function page() {
     return (

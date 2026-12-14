@@ -1,110 +1,129 @@
-"use client";
+// src/app/dashboard/Dashboard.jsx
 
-import {
-    Users,
-    UserPlus,
-    Phone,
-    ClipboardList,
-} from "lucide-react";
+'use client';
 
-const stats = [
-    {
-        title: "Users",
-        value: 0,
-        icon: Users,
-        color: "text-blue-500",
-    },
-    {
-        title: "Leads",
-        value: 0,
-        icon: UserPlus,
-        color: "text-green-500",
-    },
-    {
-        title: "Calls",
-        value: 0,
-        icon: Phone,
-        color: "text-purple-500",
-    },
-    {
-        title: "Tasks",
-        value: 0,
-        icon: ClipboardList,
-        color: "text-orange-500",
-    },
-];
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import toast from 'react-hot-toast';
+
+import DashboardStats from './components/DashboardStats';
+import DashboardAnalytics from './components/DashboardAnalytics';
+import DashboardAIInsights from './components/DashboardAIInsights';
+import DashboardAIChat from './components/DashboardAIChat';
+// ============================================================
+// DEFAULT STATS
+// ============================================================
+
+const defaultStats = {
+    users: 0,
+    leads: 0,
+    calls: 0,
+    tasks: 0,
+};
+
+// ============================================================
+// MAIN DASHBOARD
+// ============================================================
 
 export default function Dashboard() {
+    const [stats, setStats] = useState(defaultStats);
+
+    const [analytics, setAnalytics] = useState(null);
+
+    const [loading, setLoading] = useState(true);
+
+    const [analyticsLoading, setAnalyticsLoading] = useState(true);
+
+    // ========================================================
+    // GET DASHBOARD STATS
+    // ========================================================
+
+    const getDashboardStats = async () => {
+        try {
+            setLoading(true);
+
+            const res = await axios.get('/api/user/dashboard', {
+                withCredentials: true,
+            });
+
+            if (res.data?.success) {
+                setStats({
+                    ...defaultStats,
+                    ...(res.data.data || {}),
+                });
+            }
+        } catch (error) {
+            console.error('Failed to load dashboard:', error);
+
+            toast.error(error?.response?.data?.message || 'Failed to load dashboard.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // ========================================================
+    // GET DASHBOARD ANALYTICS
+    // ========================================================
+
+    const getDashboardAnalytics = async () => {
+        try {
+            setAnalyticsLoading(true);
+
+            const res = await axios.get('/api/user/dashboard/analytics', {
+                withCredentials: true,
+            });
+
+            if (res.data?.success) {
+                setAnalytics(res.data.data || null);
+            }
+        } catch (error) {
+            console.error('Failed to load dashboard analytics:', error);
+
+            toast.error(error?.response?.data?.message || 'Failed to load dashboard analytics.');
+        } finally {
+            setAnalyticsLoading(false);
+        }
+    };
+
+    // ========================================================
+    // INITIAL LOAD
+    // ========================================================
+
+    useEffect(() => {
+        getDashboardStats();
+
+        getDashboardAnalytics();
+    }, []);
+
+    // ========================================================
+    // UI
+    // ========================================================
+
     return (
-        <div className="bg-surface text-app min-h-screen p-6">
+        <div className="bg-surface text-app min-h-screen p-4 sm:p-6">
+            {/* ==================================================
+                HEADER
+            ================================================== */}
 
-            {/* Header */}
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold">
-                    Dashboard
-                </h1>
+            <div className="mb-6 sm:mb-8">
+                <h1 className="text-2xl font-bold sm:text-3xl">Dashboard</h1>
 
-                <p className="text-sm opacity-70 mt-1">
-                    Welcome to your CRM dashboard.
-                </p>
+                <p className="mt-1 text-xs opacity-70 sm:text-sm">Welcome to your CRM dashboard.</p>
             </div>
 
-            {/* Stats */}
-            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            {/* ==================================================
+                TOP STATS
+            ================================================== */}
 
-                {stats.map((item) => {
-                    const Icon = item.icon;
+            <DashboardStats stats={stats} loading={loading} />
 
-                    return (
-                        <div
-                            key={item.title}
-                            className="bg-app border border-app rounded-2xl p-6 shadow-sm hover:-translate-y-1 transition-all"
-                        >
-                            <div className="flex items-center justify-between">
+            {/* ==================================================
+                ANALYTICS
+            ================================================== */}
 
-                                <div>
-
-                                    <p className="text-sm opacity-70">
-                                        {item.title}
-                                    </p>
-
-                                    <h2 className="text-4xl font-bold mt-3">
-                                        {item.value}
-                                    </h2>
-
-                                </div>
-
-                                <div className="w-14 h-14 rounded-xl bg-surface flex items-center justify-center border border-app">
-                                    <Icon
-                                        size={28}
-                                        className={item.color}
-                                    />
-                                </div>
-
-                            </div>
-                        </div>
-                    );
-                })}
-
-            </div>
-
-            {/* Charts */}
-            <div className="mt-8 bg-app border border-app rounded-2xl h-[420px] flex items-center justify-center">
-
-                <div className="text-center">
-
-                    <h2 className="text-xl font-semibold">
-                        Analytics
-                    </h2>
-
-                    <p className="opacity-60 mt-2">
-                        Charts and reports will appear here.
-                    </p>
-
-                </div>
-
-            </div>
-
+            <DashboardAnalytics analytics={analytics} loading={analyticsLoading} />
+            <DashboardAIInsights />
+            <DashboardAIChat />
         </div>
     );
 }

@@ -1,9 +1,11 @@
-"use client";
+// src/app/dashboard/page.jsx
 
-import Navbar from "@/components/user/Navbar";
-import Sidebar from "@/components/user/Sidebar";
-import Dashboard from "./Dashboard";
-import Stickyfooter from "@/components/user/Stickyfooter";
+'use client';
+
+import Navbar from '@/components/user/Navbar';
+import Sidebar from '@/components/user/Sidebar';
+import Dashboard from './Dashboard';
+import Stickyfooter from '@/components/user/Stickyfooter';
 
 export default function page() {
     return (

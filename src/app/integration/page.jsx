@@ -1,16 +1,18 @@
-"use client";
+// src/app/integration/page.jsx
 
-import Navbar from "@/components/user/Navbar";
-import Sidebar from "@/components/user/Sidebar";
-import Integration from "./Integration";
-import Stickyfooter from "@/components/user/Stickyfooter";
+'use client';
+
+import Navbar from '@/components/user/Navbar';
+import Sidebar from '@/components/user/Sidebar';
+import Integration from './Integration';
+import Stickyfooter from '@/components/user/Stickyfooter';
 
 export default function page() {
     return (
         <div className="flex">
             <Sidebar />
 
-            <div className="flex-1 md:overflow-visible overflow-hidden">
+            <div className="flex-1 overflow-hidden md:overflow-visible">
                 <Navbar />
 
                 <main className="">

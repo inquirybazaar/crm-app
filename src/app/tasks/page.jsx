@@ -1,22 +1,23 @@
-"use client";
+// src/app/tasks/page.jsx
 
-import Navbar from "@/components/user/Navbar";
-import Sidebar from "@/components/user/Sidebar";
-import Task from "./Task";
-import Stickyfooter from "@/components/user/Stickyfooter";
+'use client';
+
+import Navbar from '@/components/user/Navbar';
+import Sidebar from '@/components/user/Sidebar';
+import Stickyfooter from '@/components/user/Stickyfooter';
+import Task from './Task';
 
 export default function page() {
     return (
         <div className="flex">
             <Sidebar />
 
-            <div className="flex-1 md:overflow-visible overflow-hidden">
+            <div className="flex-1 overflow-hidden md:overflow-visible">
                 <Navbar />
 
                 <main className="">
                     <Task />
                 </main>
-
                 <Stickyfooter />
             </div>
         </div>

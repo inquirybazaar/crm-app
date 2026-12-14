@@ -1,25 +1,27 @@
-import { NextResponse } from "next/server";
-import Company from "@/models/company.model.js";
-import Role from "@/models/role.model.js";
-import User from "@/models/user.model.js";
-import { hashPassword } from "@/utils/hashPassword";
-import jwt from "jsonwebtoken";
-import { ENV } from "@/config/env";
-import AdminUser from "@/models/adminUser.model.js";
-import { PERMISSION_MODULES } from "@/constants/permissions";
+// src/controllers/admin/companyController.js
+
+import { NextResponse } from 'next/server';
+import Company from '@/models/company.model.js';
+import Role from '@/models/role.model.js';
+import User from '@/models/user.model.js';
+import { hashPassword } from '@/utils/hashPassword';
+import jwt from 'jsonwebtoken';
+import { ENV } from '@/config/env';
+import AdminUser from '@/models/adminUser.model.js';
+import { PERMISSION_MODULES } from '@/constants/permissions';
 
 const generateCrmDomain = (website) => {
     if (!website) {
-        throw new Error("Website is required");
+        throw new Error('Website is required');
     }
 
     let formattedWebsite = website.trim();
-    if (!formattedWebsite.startsWith("http")) {
+    if (!formattedWebsite.startsWith('http')) {
         formattedWebsite = `https://${formattedWebsite}`;
     }
 
     const url = new URL(formattedWebsite);
-    const hostname = url.hostname.replace("www.", "");
+    const hostname = url.hostname.replace('www.', '');
 
     return `crm.${hostname}`;
 };
@@ -38,16 +40,13 @@ export const createCompanyUser = async (request) => {
             companyName,
             website,
             crmDomain,
-            plan
+            plan,
         } = body;
 
         const token = request.cookies.get(ENV.ADMIN_COOKIE_NAME)?.value;
 
         if (!token) {
-            return NextResponse.json(
-                { success: false, message: "Unauthorized" },
-                { status: 401 }
-            );
+            return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
         }
 
         const decoded = jwt.verify(token, ENV.JWT_ADMIN_SECRET);
@@ -55,34 +54,21 @@ export const createCompanyUser = async (request) => {
         const finalDomain = generateCrmDomain(website);
 
         if (!userName || !userEmail || !password || !companyName || !website || !finalDomain) {
-            return NextResponse.json(
-                { success: false, message: "Required fields missing" },
-                { status: 400 }
-            );
+            return NextResponse.json({ success: false, message: 'Required fields missing' }, { status: 400 });
         }
 
         // Check existing user
         const existingUser = await User.findOne({ email: userEmail.toLowerCase() });
         if (existingUser) {
-            return NextResponse.json(
-                { success: false, message: "User email already exists" },
-                { status: 409 }
-            );
+            return NextResponse.json({ success: false, message: 'User email already exists' }, { status: 409 });
         }
 
         // Check company
         const existingCompany = await Company.findOne({
-            $or: [
-                { email: userEmail.toLowerCase() },
-                { website },
-                { crmDomain }
-            ]
+            $or: [{ email: userEmail.toLowerCase() }, { website }, { crmDomain }],
         });
         if (existingCompany) {
-            return NextResponse.json(
-                { success: false, message: "Company already exists" },
-                { status: 409 }
-            );
+            return NextResponse.json({ success: false, message: 'Company already exists' }, { status: 409 });
         }
 
         // Create Company
@@ -101,13 +87,13 @@ export const createCompanyUser = async (request) => {
         const adminPermissions = PERMISSION_MODULES.map((module) => ({
             module: module.key,
             actions: module.actions,
-            scope: "all",
+            scope: 'all',
         }));
 
         const adminRole = await Role.create({
             companyId,
-            name: "Admin",
-            description: "Full access to the company CRM",
+            name: 'Admin',
+            description: 'Full access to the company CRM',
 
             permissions: adminPermissions,
 
@@ -124,46 +110,46 @@ export const createCompanyUser = async (request) => {
             phone: userPhone,
             password: hashedPassword,
             roleId: adminRole._id,
-            companyId
+            companyId,
         });
 
-        return NextResponse.json({
-            success: true,
-            message: "Company and user created successfully",
-            data: { companyId }
-        }, { status: 201 });
+        return NextResponse.json(
+            {
+                success: true,
+                message: 'Company and user created successfully',
+                data: { companyId },
+            },
+            { status: 201 }
+        );
     } catch (error) {
         console.log(error);
-        return NextResponse.json(
-            { success: false, message: error.message },
-            { status: 500 }
-        );
+        return NextResponse.json({ success: false, message: error.message }, { status: 500 });
     }
-}
+};
 
 export const getAllCompanies = async (request) => {
     try {
         const { searchParams } = new URL(request.url);
 
         // Pagination
-        const page = Number(searchParams.get("page")) || 1;
-        const limit = Number(searchParams.get("limit")) || 10;
+        const page = Number(searchParams.get('page')) || 1;
+        const limit = Number(searchParams.get('limit')) || 10;
         const skip = (page - 1) * limit;
 
         // Search
-        const search = searchParams.get("search") || "";
+        const search = searchParams.get('search') || '';
 
         // Filters
-        const status = searchParams.get("status");
-        const plan = searchParams.get("plan");
+        const status = searchParams.get('status');
+        const plan = searchParams.get('plan');
 
         let query = {};
         if (search) {
             query.$or = [
-                { name: { $regex: search, $options: "i" } },
-                { email: { $regex: search, $options: "i" } },
-                { website: { $regex: search, $options: "i" } },
-                { crmDomain: { $regex: search, $options: "i" } }
+                { name: { $regex: search, $options: 'i' } },
+                { email: { $regex: search, $options: 'i' } },
+                { website: { $regex: search, $options: 'i' } },
+                { crmDomain: { $regex: search, $options: 'i' } },
             ];
         }
 
@@ -181,27 +167,31 @@ export const getAllCompanies = async (request) => {
         const total = await Company.countDocuments(query);
 
         // Data
-        const companies = await Company.find(query).select("name email website logoUrl plan status createdBy createdAt")
-            .populate("createdBy", "name email").sort({ createdAt: -1 }).skip(skip).limit(limit).lean();
+        const companies = await Company.find(query)
+            .select('name email website logoUrl plan status createdBy createdAt')
+            .populate('createdBy', 'name email')
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean();
 
-        return NextResponse.json({
-            success: true,
-            data: companies,
+        return NextResponse.json(
+            {
+                success: true,
+                data: companies,
 
-            pagination: {
-                total,
-                page,
-                limit,
-                totalPages: Math.ceil(total / limit)
-            }
-        }, { status: 200 });
-
+                pagination: {
+                    total,
+                    page,
+                    limit,
+                    totalPages: Math.ceil(total / limit),
+                },
+            },
+            { status: 200 }
+        );
     } catch (error) {
         console.log(error);
 
-        return NextResponse.json(
-            { success: false, message: error.message },
-            { status: 500 }
-        );
+        return NextResponse.json({ success: false, message: error.message }, { status: 500 });
     }
-}
+};

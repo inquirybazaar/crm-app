@@ -1,86 +1,106 @@
-import React, { useEffect, useState } from 'react'
-import SelectInput from '../../ui/SelectInput'
-import Input from '../../ui/Input'
-import toast from 'react-hot-toast';
-import axios from 'axios';
+// src/components/user/leads/form/DealInfo.jsx
 
-export default function DealInfo({ form, handleChange }) {
-    const [users, setUsers] = useState([])
-    const getUsers = async () => {
-        try {
-            const res = await axios.get("/api/user?limit=100", { withCredentials: true, });
-            setUsers(res.data.data || []);
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Failed to load users.");
-        }
-    };
+'use client';
 
-    useEffect(() => {
-        getUsers();
-    }, []);
+import React from 'react';
+
+import SelectInput from '../../ui/SelectInput';
+import Input from '../../ui/Input';
+
+export default function DealInfo({ form, handleChange, users = [], usersLoading = false }) {
+    // ============================================================
+    // USERS NOW COME FROM PARENT
+    // ============================================================
+    //
+    // No:
+    //
+    // GET /api/user?limit=100
+    //
+    // here anymore.
+    // ============================================================
 
     return (
-        <div className="bg-card border border-app rounded-2xl p-5 mt-6">
-            <h3 className="uppercase tracking-widest text-xs font-semibold text-muted">
-                Deal Information
-            </h3>
+        <div className="bg-card border-app text-app rounded-2xl border p-5">
+            {/* =====================================================
+                HEADER
+            ===================================================== */}
 
-            <div className="border-b border-app my-4" />
+            <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-muted text-xs font-semibold tracking-widest uppercase">Deal Information</h3>
+            </div>
 
-            <div className="grid md:grid-cols-2 gap-3">
+            {/* =====================================================
+                FORM
+            ===================================================== */}
+
+            <div className="grid gap-3 md:grid-cols-2">
+                {/* ASSIGNED TO */}
+
                 <SelectInput
                     label="Assigned To"
                     name="assignedTo"
                     value={form.assignedTo}
                     onChange={handleChange}
+                    disabled={usersLoading}
                     options={[
-                        ...users.map((user) => ({ label: `${user.name} (${user.roleId?.name})`, value: user._id, })),
+                        ...users.map((user) => ({
+                            label: `${user.name} (${user.roleId?.name})`,
+                            value: user._id,
+                        })),
                     ]}
                 />
 
+                {/* STAGE */}
+
                 <SelectInput
-                    label="Lead Stage"
+                    label="Stage"
                     name="stage"
                     value={form.stage}
                     onChange={handleChange}
                     options={[
-                        { label: "New", value: "new" },
-                        { label: "Contacted", value: "contacted" },
-                        { label: "Qualified", value: "qualified" },
-                        { label: "Proposal Sent", value: "proposal_sent" },
-                        { label: "Negotiation", value: "negotiation" },
-                        { label: "Won", value: "won" },
-                        { label: "Lost", value: "lost" },
+                        {
+                            label: 'New',
+                            value: 'new',
+                        },
+                        {
+                            label: 'Contacted',
+                            value: 'contacted',
+                        },
+                        {
+                            label: 'Qualified',
+                            value: 'qualified',
+                        },
+                        {
+                            label: 'Proposal',
+                            value: 'proposal',
+                        },
+                        {
+                            label: 'Negotiation',
+                            value: 'negotiation',
+                        },
+                        {
+                            label: 'Won',
+                            value: 'won',
+                        },
+                        {
+                            label: 'Lost',
+                            value: 'lost',
+                        },
                     ]}
                 />
 
-                <Input
-                    label="Price Range (₹)"
-                    type="number"
-                    name="priceRange"
-                    value={form.priceRange}
-                    onChange={handleChange}
-                    placeholder="Price Range"
-                />
+                {/* PRICE RANGE */}
 
-                <Input
-                    label="Deal Value (₹)"
-                    type="number"
-                    name="dealValue"
-                    value={form.dealValue}
-                    onChange={handleChange}
-                    placeholder="Enter deal value"
-                />
+                <Input label="Price Range" name="priceRange" value={form.priceRange} onChange={handleChange} placeholder="Enter price range" />
 
-                <Input
-                    label="Expected Closure On"
-                    type="date"
-                    name="expectedClosureDate"
-                    value={form.expectedClosureDate}
-                    onChange={handleChange}
-                />
+                {/* DEAL VALUE */}
 
+                <Input label="Deal Value" name="dealValue" value={form.dealValue} onChange={handleChange} placeholder="Enter deal value" type="number" />
+
+                {/* EXPECTED CLOSURE DATE */}
+
+                <Input label="Expected Closure Date" name="expectedClosureDate" value={form.expectedClosureDate} onChange={handleChange} type="date" />
             </div>
         </div>
-    )
+    );
 }

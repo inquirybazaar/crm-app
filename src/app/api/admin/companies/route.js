@@ -1,5 +1,7 @@
-import { connectDB } from "@/config/db";
-import { getAllCompanies } from "@/controllers/admin/companyController";
+// src/app/api/admin/companies/route.js
+
+import { connectDB } from '@/config/db';
+import { getAllCompanies } from '@/controllers/admin/companyController';
 
 export async function GET(request) {
     try {
@@ -7,9 +9,6 @@ export async function GET(request) {
         return await getAllCompanies(request);
     } catch (error) {
         console.log(error);
-        return Response.json(
-            { success: false, message: "Internal server error" },
-            { status: 500 }
-        );
+        return Response.json({ success: false, message: 'Internal server error' }, { status: 500 });
     }
 }

@@ -1,115 +1,244 @@
-"use client";
-import React, { useEffect, useState } from "react";
-import { Search, Filter, Plus, MoreVertical, ChevronDown, ChevronUp } from "lucide-react";
-import DynamicTable from "@/components/user/ui/DynamicTable";
-import toast from "react-hot-toast";
-import axios from "axios";
+// src/app/tasks/Task.jsx
+
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+
+import DynamicTable from '@/components/user/ui/DynamicTable';
+import TaskMobileList from './components/TaskMobileList';
+import SearchAndFilterTask from './components/SearchAndFilterTask';
+import StatsHeader from '../dashboard/components/StatsHeader';
+import { PriorityBadge, StatusBadge } from './components/TaskBadges';
+import { formatDueDate, isOverdue, sortTasks } from './components/TaskUtils';
+import toast from 'react-hot-toast';
+import axios from 'axios';
+import { useRouter } from 'next/navigation';
+
+// ============================================================
+// DUE DATE CELL — highlights red when overdue
+// ============================================================
+
+function DueDateCell({ task }) {
+    const overdue = isOverdue(task?.dueDate, task?.status);
+
+    return (
+        <span
+            className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] ${
+                overdue ? 'bg-red-500/10 font-semibold text-red-600 dark:text-red-400' : ''
+            }`}
+        >
+            {formatDueDate(task?.dueDate)}
+        </span>
+    );
+}
+
+// ============================================================
+// DESKTOP TABLE COLUMNS
+// ============================================================
 
 const columns = [
-    { key: "title", label: "Task Title", sortable: true, },
-    { key: "leadId.name", label: "Related Lead", sortable: true, },
-    { key: "priority", label: "Priority", sortable: true, },
+    { key: 'title', label: 'Task Title', sortable: true },
+    { key: 'leadId.name', label: 'Related Lead', sortable: true },
     {
-        key: "status", label: "Status", sortable: true,
-        render: (task) => (
-            <span className="px-3 py-1 rounded-full text-xs bg-blue-500/10 text-blue-500 capitalize">
-                {task.status}
-            </span>
-        ),
+        key: 'priority',
+        label: 'Priority',
+        sortable: true,
+        render: (task) => <PriorityBadge priority={task.priority} />,
     },
-    // { key: "createdBy.name", label: "Created By", sortable: true, },
-    { key: "assignedTo.name", label: "Assigned To", sortable: true, },
-    { key: "dueDate", type: "date", label: "Due Date", sortable: true, },
+    {
+        key: 'status',
+        label: 'Status',
+        sortable: true,
+        render: (task) => <StatusBadge status={task.status} />,
+    },
+    { key: 'createdBy.name', label: 'Created By', sortable: true },
+    { key: 'assignedTo.name', label: 'Assigned To', sortable: true },
+    {
+        key: 'dueDate',
+        label: 'Due Date',
+        sortable: true,
+        render: (task) => <DueDateCell task={task} />,
+    },
 ];
 
+// ============================================================
+// MAIN TASK PAGE
+// ============================================================
+
 export default function Task() {
+    const router = useRouter();
+
+    // ========================================================
+    // STATE
+    // ========================================================
+
     const [page, setPage] = useState(1);
     const [tasks, setTasks] = useState([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(false);
-    const [search, setSearch] = useState("");
-    const [rowsPerPage, setRowsPerPage] = useState(25)
 
-    const getTasks = async () => {
+    const [search, setSearch] = useState('');
+    const [relatedTo, setRelatedTo] = useState('');
+    const [assignedTo, setAssignedTo] = useState('');
+    const [priority, setPriority] = useState('');
+    const [stage, setStage] = useState([]); // multi-select
+
+    const [sortBy, setSortBy] = useState('');
+
+    const [rowsPerPage, setRowsPerPage] = useState(25);
+
+    // ========================================================
+    // SORTED TASKS (instant, no refetch)
+    // ========================================================
+
+    const sortedTasks = useMemo(() => sortTasks(tasks, sortBy), [tasks, sortBy]);
+
+    // ========================================================
+    // GET TASKS
+    // ========================================================
+
+    const getTasks = async ({
+        requestedPage = page,
+        requestedRowsPerPage = rowsPerPage,
+        requestedSearch = search,
+        requestedRelatedTo = relatedTo,
+        requestedAssignedTo = assignedTo,
+        requestedPriority = priority,
+        requestedStage = stage,
+    } = {}) => {
         try {
             setLoading(true);
-            const res = await axios.get("/api/user/task", {
-                params: { page, limit: rowsPerPage, search: search.trim() || undefined, },
+
+            const params = {
+                page: requestedPage,
+                limit: requestedRowsPerPage,
+                search: requestedSearch.trim() || undefined,
+                relatedTo: requestedRelatedTo.trim() || undefined,
+                assignedToSearch: requestedAssignedTo.trim() || undefined,
+                priority: requestedPriority || undefined,
+
+                // Multi-select stage → comma-separated
+                stage: requestedStage.length ? requestedStage.join(',') : undefined,
+            };
+
+            const res = await axios.get('/api/user/task', {
+                params,
                 withCredentials: true,
             });
 
-            setTasks(res.data.data?.tasks || []);
-            setTotal(res.data.data?.pagination?.total || 0);
+            const taskData = res.data?.data;
+
+            setTasks(taskData?.tasks || []);
+            setTotal(taskData?.pagination?.total || 0);
         } catch (error) {
-            toast.error(error.response?.data?.message || "Failed to load tasks.");
+            console.error('Failed to load tasks:', error);
+            toast.error(error?.response?.data?.message || 'Failed to load tasks.');
         } finally {
             setLoading(false);
         }
     };
 
+    // ========================================================
+    // INITIAL LOAD + PAGINATION
+    // ========================================================
+
     useEffect(() => {
         getTasks();
     }, [page, rowsPerPage]);
 
+    // ========================================================
+    // SEARCH + FILTER (debounced)
+    // ========================================================
+
     useEffect(() => {
         const timer = setTimeout(() => {
             setPage(1);
-            getTasks();
+
+            getTasks({
+                requestedPage: 1,
+                requestedRowsPerPage: rowsPerPage,
+                requestedSearch: search,
+                requestedRelatedTo: relatedTo,
+                requestedAssignedTo: assignedTo,
+                requestedPriority: priority,
+                requestedStage: stage,
+            });
         }, 500);
 
         return () => clearTimeout(timer);
-    }, [search]);
+    }, [search, relatedTo, assignedTo, priority, stage]);
+
+    // ========================================================
+    // ACTIONS
+    // ========================================================
+
+    const handleTaskAction = (task) => {
+        router.push(`/tasks/edit/${task._id}`);
+    };
+
+    const handleAddTask = () => {
+        router.push('/tasks/add');
+    };
+
+    // ========================================================
+    // UI
+    // ========================================================
 
     return (
         <div className="bg-surface text-app min-h-[calc(100vh-64px)] p-6">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-                <div>
-                    <h1 className="text-base font-bold">
-                        CRM
-                    </h1>
-
-                    <p className="text-xs opacity-70">
-                        Manage your tasks
-                    </p>
+            {/* HEADER */}
+            <div className="mb-5 md:mb-6">
+                <div className="border-app bg-app w-full rounded-xl border px-2 py-2 shadow-sm sm:rounded-2xl sm:px-4 sm:py-3">
+                    <StatsHeader type="tasks" />
                 </div>
 
-                <div className="flex items-center gap-3">
-                    {/* Search */}
-                    <button className="h-8 text-sm px-3 rounded-lg btn-primary flex items-center gap-2 transition">
-                        <Plus size={16} />
-                        Add Task
-                    </button>
-
-                    {/* Filter */}
-                    <button className="h-8 px-3 text-sm rounded-lg border border-app hover-app flex items-center gap-2 transition">
-                        <Filter size={16} />
-                        Filter
-                    </button>
-
-                    <div className="relative">
-                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 opacity-60" />
-
-                        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search task..."
-                            className="h-9 w-60 rounded-lg text-sm border border-app bg-app bg-transparent pl-10 pr-3 outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                    </div>
+                <div className="mt-3 w-full sm:mt-4">
+                    <SearchAndFilterTask
+                        search={search}
+                        setSearch={setSearch}
+                        relatedTo={relatedTo}
+                        setRelatedTo={setRelatedTo}
+                        assignedTo={assignedTo}
+                        setAssignedTo={setAssignedTo}
+                        priority={priority}
+                        setPriority={setPriority}
+                        sortBy={sortBy}
+                        setSortBy={setSortBy}
+                        stage={stage}
+                        setStage={setStage}
+                        onAddTask={handleAddTask}
+                    />
                 </div>
             </div>
 
-            {/* Table Card */}
-            <DynamicTable
-                loading={loading}
-                columns={columns}
-                data={tasks}
-                page={page}
-                setPage={setPage}
-                total={total}
-                rowsPerPage={rowsPerPage}
-                setRowsPerPage={setRowsPerPage}
-                onAction={(task) => {
-                    console.log(task)
-                }}
-            />
+            {/* MOBILE */}
+            <div className="md:hidden">
+                <TaskMobileList
+                    tasks={sortedTasks}
+                    loading={loading}
+                    onAction={handleTaskAction}
+                    page={page}
+                    setPage={setPage}
+                    total={total}
+                    rowsPerPage={rowsPerPage}
+                    setRowsPerPage={setRowsPerPage}
+                />
+            </div>
+
+            {/* DESKTOP */}
+            <div className="hidden md:block">
+                <DynamicTable
+                    loading={loading}
+                    columns={columns}
+                    data={sortedTasks}
+                    page={page}
+                    setPage={setPage}
+                    total={total}
+                    rowsPerPage={rowsPerPage}
+                    setRowsPerPage={setRowsPerPage}
+                    onAction={handleTaskAction}
+                />
+            </div>
         </div>
     );
 }

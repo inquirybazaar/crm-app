@@ -1,9 +1,11 @@
-"use client";
+// src/app/leads/new/page.jsx
 
-import Navbar from "@/components/user/Navbar";
-import Sidebar from "@/components/user/Sidebar";
-import New from "./New";
-import Stickyfooter from "@/components/user/Stickyfooter";
+'use client';
+
+import Navbar from '@/components/user/Navbar';
+import Sidebar from '@/components/user/Sidebar';
+import New from './New';
+import Stickyfooter from '@/components/user/Stickyfooter';
 
 export default function page() {
     return (
