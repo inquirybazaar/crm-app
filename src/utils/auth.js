@@ -23,7 +23,9 @@ export async function getCurrentUser(request) {
         throw new Error('Invalid token');
     }
 
-    const user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id)
+        .select('-password')
+        .populate('roleId', 'name permissions isSystemRole companyId');
 
     if (!user) {
         throw new Error('User not found');

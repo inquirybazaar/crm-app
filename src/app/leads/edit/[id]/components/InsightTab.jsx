@@ -2,6 +2,7 @@
 
 'use client';
 
+import { useCallLog } from '@/hooks/useCallLog';
 import { BriefcaseBusiness, Building2, CalendarDays, Copy, FileText, IndianRupee, Mail, MapPin, Phone, Tag, TrendingUp, User } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa';
 
@@ -59,12 +60,28 @@ const Card = ({ icon: Icon, iconClass, label, children }) => (
 // ---------- main component ----------
 
 export default function InsightTab({ lead, onSchedule }) {
+    const { logCall } = useCallLog();
     const initials = (lead?.name || 'L')
         .split(' ')
         .map((w) => w[0])
         .slice(0, 2)
         .join('')
         .toUpperCase();
+
+    const handleCallClick = async (e, lead) => {
+        e.stopPropagation();
+
+        // Log the call (fire and forget)
+        logCall({
+            refId: lead._id,
+            phoneNumber: lead.phone,
+            refModel: 'Lead',
+            source: 'lead_detail',
+        });
+
+        // Open the dialer
+        window.location.href = `tel:${lead.phone}`;
+    };
 
     const waNumber = lead?.phone ? (lead.phone.replace(/\D/g, '').length === 10 ? `91${lead.phone.replace(/\D/g, '')}` : lead.phone.replace(/\D/g, '')) : '';
 
@@ -98,13 +115,12 @@ export default function InsightTab({ lead, onSchedule }) {
                                 {lead?.stage?.replace(/_/g, ' ') || '-'}
                             </span>
                             <span
-                                className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${
-                                    lead?.status === 'open'
-                                        ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                                        : lead?.status === 'closed'
-                                          ? 'border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                                          : 'border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400'
-                                }`}
+                                className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${lead?.status === 'open'
+                                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                    : lead?.status === 'closed'
+                                        ? 'border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                                        : 'border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400'
+                                    }`}
                             >
                                 {lead?.status || '-'}
                             </span>
@@ -122,7 +138,7 @@ export default function InsightTab({ lead, onSchedule }) {
                     {/* QUICK ACTIONS */}
                     <div className="mt-6 flex w-full flex-nowrap justify-evenly gap-2">
                         {lead?.phone && (
-                            <Btn href={`tel:${lead.phone}`}>
+                            <Btn onClick={(e) => handleCallClick(e, lead)}>
                                 <Phone size={17} className="text-blue-500" />
                                 <span className="hidden sm:inline">Call</span>
                             </Btn>

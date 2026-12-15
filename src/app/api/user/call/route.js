@@ -5,6 +5,7 @@ import { connectDB } from '@/config/db';
 import { getCurrentUser } from '@/utils/auth';
 import Call from '@/models/call.model';
 import Lead from '@/models/leads.model';
+import { hasPermission } from '@/utils/permissions';
 
 // POST /api/user/call — log a new call
 export async function POST(request) {
@@ -12,6 +13,20 @@ export async function POST(request) {
         await connectDB();
 
         const user = await getCurrentUser(request);
+        if (!user) {
+            return NextResponse.json(
+                { success: false, message: 'Not authenticated.' },
+                { status: 401 }
+            );
+        }
+
+        if (!hasPermission(user.roleId, 'call_logs', 'add')) {
+            return NextResponse.json(
+                { success: false, message: 'You do not have permission to log calls.' },
+                { status: 403 }
+            );
+        }
+
         const body = await request.json();
 
         const {
@@ -32,9 +47,21 @@ export async function POST(request) {
 
         // Snapshot the lead's company (for multi-tenant safety)
         let companyId = user.companyId;
+
         if (refModel === 'Lead') {
-            const lead = await Lead.findById(refId).select('companyId');
-            if (lead?.companyId) companyId = lead.companyId;
+            const lead = await Lead.findOne({
+                _id: refId,
+                companyId: user.companyId,
+            }).select('_id companyId');
+
+            if (!lead) {
+                return NextResponse.json(
+                    { success: false, message: 'Lead not found.' },
+                    { status: 404 }
+                );
+            }
+
+            companyId = lead.companyId;
         }
 
         const call = await Call.create({
@@ -69,6 +96,13 @@ export async function GET(request) {
             return NextResponse.json({ success: false, message: 'Not authenticated' }, { status: 401 });
         }
 
+        if (!hasPermission(user.roleId, 'call_logs', 'access')) {
+            return NextResponse.json(
+                { success: false, message: 'You do not have permission to access call logs.' },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
 
         const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
@@ -81,6 +115,20 @@ export async function GET(request) {
         const to = searchParams.get('to'); // optional ISO date
 
         const filter = { companyId: user.companyId };
+
+        const callPermission = user.roleId?.permissions?.find((permission) => permission.module === 'call_logs');
+
+        const scope = callPermission?.scope || 'own';
+
+        if (scope === 'own') {
+            filter.callerId = user._id;
+        }
+
+        if (scope === 'team') {
+            // Temporary: until team hierarchy is connected,
+            // this behaves like own scope.
+            filter.callerId = user._id;
+        }
 
         if (leadId) filter.refId = leadId;
         if (status) filter.status = status;
