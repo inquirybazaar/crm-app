@@ -13,10 +13,12 @@ import CompanyInfo from '@/components/user/leads/form/CompanyInfo';
 import DealInfo from '@/components/user/leads/form/DealInfo';
 import CampaignInfo from '@/components/user/leads/form/CampaignInfo';
 import Description from '@/components/user/leads/form/Description';
-
-// ============================================================
-// HELPERS
-// ============================================================
+import { useRouter } from 'next/navigation';
+import { useSelector } from 'react-redux';
+import {
+    hasPermission,
+    getPermissionScope,
+} from '@/utils/permissions';
 
 const isUserAdmin = (user) => {
     if (!user) return false;
@@ -32,12 +34,13 @@ const isUserAdmin = (user) => {
     return false;
 };
 
-// ============================================================
-// COMPONENT
-// ============================================================
-
 export default function NewLead() {
     const [loading, setLoading] = useState(false);
+    const router = useRouter();
+    const user = useSelector((state) => state.userAuth.user);
+
+    const canAccessLeads = hasPermission(user?.roleId, 'leads', 'access');
+    const canAddLead = hasPermission(user?.roleId, 'leads', 'add');
 
     // Assignable users list for the "Assigned To" dropdown
     const [users, setUsers] = useState([]);
@@ -124,10 +127,6 @@ export default function NewLead() {
         };
     }, []);
 
-    // ========================================================
-    // HANDLERS
-    // ========================================================
-
     const handleChange = ({ target: { name, value } }) => {
         setForm((prev) => ({
             ...prev,
@@ -136,6 +135,15 @@ export default function NewLead() {
     };
 
     const handleSave = async () => {
+        if (!canAddLead) {
+            toast.error("You don't have permission to create leads");
+            return;
+        }
+
+        if (!user?._id) {
+            toast.error('User information not found');
+            return;
+        }
         const toastId = toast.loading('Saving...');
 
         try {
@@ -166,6 +174,7 @@ export default function NewLead() {
                 product: '',
                 message: '',
             });
+            router.push("/leads");
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to save lead.', { id: toastId });
         } finally {
@@ -173,9 +182,27 @@ export default function NewLead() {
         }
     };
 
-    // ========================================================
-    // UI
-    // ========================================================
+    if (!user) {
+        return (
+            <div className="bg-surface text-app flex min-h-screen items-center justify-center">
+                Loading...
+            </div>
+        );
+    }
+
+    if (!canAccessLeads || !canAddLead) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] flex-col items-center justify-center text-center">
+                <h2 className="text-xl font-bold">Access Denied</h2>
+                <p className="mt-2 text-sm opacity-60">
+                    You don't have permission to create leads.
+                </p>
+                <Link href="/leads" className="btn-primary mt-4 rounded-lg px-4 py-2">
+                    Back to Leads
+                </Link>
+            </div>
+        );
+    }
 
     return (
         <div className="bg-surface min-h-screen">

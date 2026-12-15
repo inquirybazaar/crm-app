@@ -230,32 +230,42 @@ export default function SupportPage() {
                                             <td className="px-5 py-4 font-medium text-gray-800">
                                                 {item.subject}
                                             </td>
+
                                             <td className="px-5 py-4">
-                                                {item.userName}
+                                                <p className="font-medium text-gray-800">
+                                                    {item.userId?.name || "Unknown User"}
+                                                </p>
                                                 <p className="text-xs text-gray-400">
-                                                    {item.userEmail}
+                                                    {item.userId?.email || "-"}
                                                 </p>
                                             </td>
+
                                             <td className="px-5 py-4 text-gray-600">
-                                                {item.companyName || "-"}
+                                                {item.companyId?.name || "-"}
                                             </td>
+
                                             <td className="px-5 py-4 text-gray-600">
                                                 {item.messages?.length || 0}
                                             </td>
+
                                             <td className="px-5 py-4">
-                                                <span className={`rounded-full px-3 py-1 text-xs font-medium ${item.status === "open"
+                                                <span
+                                                    className={`rounded-full px-3 py-1 text-xs font-medium ${item.status === "open"
                                                         ? "bg-orange-100 text-orange-700"
                                                         : "bg-green-100 text-green-700"
-                                                    }`}>
+                                                        }`}
+                                                >
                                                     {item.status}
                                                 </span>
                                             </td>
+
                                             <td className="whitespace-nowrap px-5 py-4 text-gray-500">
                                                 {formatDate(item.createdAt)}
                                             </td>
+
                                             <td className="px-5 py-4">
                                                 <button
-                                                    onClick={() => setSelected(item)}
+                                                    onClick={() => setSelected(data.support)}
                                                     className="rounded-lg bg-indigo-50 px-3 py-2 font-medium text-indigo-600 hover:bg-indigo-100"
                                                 >
                                                     View & Reply
@@ -271,109 +281,140 @@ export default function SupportPage() {
             </div>
 
             {/* Conversation Modal */}
-            {selected && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-3">
-                    <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            {
+                selected && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-3">
+                        <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
 
-                        {/* Modal Header */}
-                        <div className="flex items-center justify-between border-b p-5">
-                            <div>
-                                <h2 className="font-bold text-gray-900">
-                                    {selected.subject}
-                                </h2>
-                                <p className="mt-1 text-xs text-gray-500">
-                                    {selected.userName} · {selected.userEmail}
-                                </p>
+                            {/* Header */}
+                            <div className="flex items-center justify-between border-b p-5">
+                                <div>
+                                    <h2 className="font-bold text-gray-900">
+                                        {selected.subject}
+                                    </h2>
+
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        {selected.userId?.name || "Unknown User"}
+                                        {" · "}
+                                        {selected.userId?.email || "No email"}
+                                    </p>
+                                </div>
+
+                                <button
+                                    onClick={() => {
+                                        setSelected(null);
+                                        setReply("");
+                                    }}
+                                    className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                                >
+                                    <X size={20} />
+                                </button>
                             </div>
 
-                            <button
-                                onClick={() => setSelected(null)}
-                                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        {/* Customer Details */}
-                        <div className="flex flex-wrap gap-4 border-b bg-gray-50 px-5 py-3 text-sm text-gray-600">
-                            <span className="flex items-center gap-2">
-                                <User size={16} />
-                                {selected.userName}
-                            </span>
-                            <span className="flex items-center gap-2">
-                                <Building2 size={16} />
-                                {selected.companyName || "No company"}
-                            </span>
-                        </div>
-
-                        {/* Messages */}
-                        <div className="flex-1 space-y-4 overflow-y-auto bg-gray-50 p-5">
-                            {selected.messages?.map((msg, index) => (
-                                <div
-                                    key={msg._id || index}
-                                    className={`flex ${msg.senderRole === "admin"
-                                            ? "justify-end"
-                                            : "justify-start"
-                                        }`}
-                                >
-                                    <div className={`max-w-[85%] rounded-2xl p-4 ${msg.senderRole === "admin"
-                                            ? "rounded-br-sm bg-indigo-600 text-white"
-                                            : "rounded-bl-sm border bg-white text-gray-800"
-                                        }`}>
-                                        <p className="mb-1 text-xs font-semibold opacity-70">
-                                            {msg.senderRole === "admin" ? "Admin" : "Customer"}
-                                        </p>
-                                        <p className="whitespace-pre-wrap text-sm">
-                                            {msg.message}
-                                        </p>
-                                        <p className="mt-2 text-right text-[10px] opacity-60">
-                                            {formatDate(msg.createdAt)}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Reply */}
-                        <div className="border-t bg-white p-4">
-                            <div className="mb-3 flex justify-between">
-                                <span className="text-sm font-semibold text-gray-700">
-                                    Reply to customer
+                            {/* Customer Details */}
+                            <div className="flex flex-wrap gap-5 border-b bg-gray-50 px-5 py-3 text-sm text-gray-600">
+                                <span className="flex items-center gap-2">
+                                    <User size={16} />
+                                    {selected.userId?.name || "Unknown User"}
                                 </span>
 
-                                <button
-                                    onClick={handleStatus}
-                                    disabled={sending}
-                                    className="text-xs font-medium text-indigo-600 hover:underline"
-                                >
-                                    {selected.status === "open"
-                                        ? "Close Conversation"
-                                        : "Reopen Conversation"}
-                                </button>
+                                <span className="flex items-center gap-2">
+                                    <Building2 size={16} />
+                                    {selected.companyId?.name || "No Company"}
+                                </span>
+
+                                <span className="text-gray-400">
+                                    {selected.userId?.email || ""}
+                                </span>
                             </div>
 
-                            <div className="flex items-end gap-3">
-                                <textarea
-                                    value={reply}
-                                    onChange={(e) => setReply(e.target.value)}
-                                    placeholder="Write your reply..."
-                                    rows={2}
-                                    className="flex-1 resize-none rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-indigo-500"
-                                />
+                            {/* Messages */}
+                            <div className="flex-1 space-y-4 overflow-y-auto bg-gray-50 p-5">
+                                {selected.messages?.length > 0 ? (
+                                    selected.messages.map((msg, index) => (
+                                        <div
+                                            key={msg._id || index}
+                                            className={`flex ${msg.senderRole === "admin"
+                                                ? "justify-end"
+                                                : "justify-start"
+                                                }`}
+                                        >
+                                            <div
+                                                className={`max-w-[85%] rounded-2xl p-4 ${msg.senderRole === "admin"
+                                                    ? "rounded-br-sm bg-indigo-600 text-white"
+                                                    : "rounded-bl-sm border bg-white text-gray-800"
+                                                    }`}
+                                            >
+                                                <p className="mb-1 text-xs font-semibold opacity-70">
+                                                    {msg.senderRole === "admin"
+                                                        ? msg.senderId?.name || "Admin"
+                                                        : msg.senderId?.name || "Customer"}
+                                                </p>
 
-                                <button
-                                    onClick={handleReply}
-                                    disabled={sending || !reply.trim()}
-                                    className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-                                >
-                                    <Send size={16} />
-                                    Send
-                                </button>
+                                                <p className="whitespace-pre-wrap text-sm">
+                                                    {msg.message}
+                                                </p>
+
+                                                <p className="mt-2 text-right text-[10px] opacity-60">
+                                                    {formatDate(msg.createdAt)}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <p className="py-8 text-center text-sm text-gray-400">
+                                        No messages yet.
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Reply Section */}
+                            <div className="border-t bg-white p-4">
+                                <div className="mb-3 flex items-center justify-between">
+                                    <span className="text-sm font-semibold text-gray-700">
+                                        Reply to customer
+                                    </span>
+
+                                    <button
+                                        onClick={handleStatus}
+                                        disabled={sending}
+                                        className="text-xs font-medium text-indigo-600 hover:underline disabled:opacity-50"
+                                    >
+                                        {selected.status === "open"
+                                            ? "Close Conversation"
+                                            : "Reopen Conversation"}
+                                    </button>
+                                </div>
+
+                                {selected.status === "closed" ? (
+                                    <p className="rounded-lg bg-gray-100 p-3 text-center text-sm text-gray-500">
+                                        This conversation is closed. Reopen it to send a reply.
+                                    </p>
+                                ) : (
+                                    <div className="flex items-end gap-3">
+                                        <textarea
+                                            value={reply}
+                                            onChange={(e) => setReply(e.target.value)}
+                                            placeholder="Write your reply..."
+                                            rows={2}
+                                            className="flex-1 resize-none rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-indigo-500"
+                                        />
+
+                                        <button
+                                            onClick={handleReply}
+                                            disabled={sending || !reply.trim()}
+                                            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                                        >
+                                            <Send size={16} />
+                                            {sending ? "Sending..." : "Send"}
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
-                </div>
-            )}
-        </div>
+                )
+            }
+        </div >
     );
 }

@@ -44,7 +44,6 @@ export default function Team() {
     ];
 
     // ================= GET USERS =================
-
     const getUsers = async () => {
         try {
             setLoading(true);
@@ -63,7 +62,6 @@ export default function Team() {
     };
 
     // ================= GET ROLES =================
-
     const fetchRoles = async () => {
         try {
             setLoading1(true);
@@ -81,13 +79,11 @@ export default function Team() {
     };
 
     // ================= FETCH ROLES =================
-
     useEffect(() => {
         fetchRoles();
     }, []);
 
     // ================= FETCH USERS =================
-
     useEffect(() => {
         const timer = setTimeout(() => {
             getUsers();
@@ -97,7 +93,6 @@ export default function Team() {
     }, [page, rowsPerPage, search]);
 
     // ================= CREATE USER =================
-
     const handleCreateUser = async () => {
         // Required fields
         if (!form.name.trim() || !form.email.trim() || !form.phone.trim() || !form.password.trim() || !form.roleId) {
@@ -190,7 +185,6 @@ export default function Team() {
             </div>
 
             {/* USERS */}
-
             {active === 'user' && (
                 <Users
                     setOpen={setOpen}
@@ -212,7 +206,6 @@ export default function Team() {
             )}
 
             {/* ROLES */}
-
             {active === 'role' && <Roles roles={roles} fetchRoles={fetchRoles} loading={loading1} />}
         </div>
     );

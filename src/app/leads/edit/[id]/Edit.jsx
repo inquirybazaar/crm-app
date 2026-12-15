@@ -11,28 +11,70 @@ import Activities from '@/components/user/leads/form/Activities';
 import Call from '@/components/user/leads/form/Call';
 import Stage from '@/components/user/leads/form/Stage';
 import Task from '@/components/user/leads/form/Task';
-import Meetings from '@/components/user/leads/form/Meetings'; 
+import Meetings from '@/components/user/leads/form/Meetings';
 
 import useLeadEdit from './hooks/useLeadEdit';
 import EditHeader from './components/EditHeader';
 import InsightTab from './components/InsightTab';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 
 const Wrap = ({ children }) => <div className="mx-auto max-w-4xl space-y-4 px-2 py-5 md:py-10">{children}</div>;
 
 export default function Edit() {
     const { id, active, setActive, loading, leadLoading, usersLoading, lead, users, form, handleChange, handleEdit, getLead } = useLeadEdit();
 
+    const user = useSelector((state) => state.userAuth.user);
+    const router = useRouter();
+
+    const canAccessLeads = hasPermission(user?.roleId, 'leads', 'access');
+    const canEditLead = hasPermission(user?.roleId, 'leads', 'edit');
+
+    const handleSave = () => {
+        if (!canEditLead) {
+            toast.error("You don't have permission to edit leads");
+            return;
+        }
+
+        handleEdit();
+    };
+
     if (leadLoading) {
         return (
-            <div className="bg-surface text-app flex min-h-screen items-center justify-center">
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center">
                 <div className="text-sm opacity-70">Loading lead...</div>
+            </div>
+        );
+    }
+
+    if (!canAccessLeads) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] flex-col items-center justify-center text-center">
+                <h2 className="text-xl font-bold">Access Denied</h2>
+                <p className="mt-2 text-sm opacity-60">
+                    You don't have permission to access leads.
+                </p>
+                <Link href="/leads" className="btn-primary mt-4 rounded-lg px-4 py-2">
+                    Back to Leads
+                </Link>
+            </div>
+        );
+    }
+
+    if (!lead) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center">
+                Lead not found.
             </div>
         );
     }
 
     return (
         <div className="bg-surface min-h-screen">
-            <EditHeader lead={lead} loading={loading} onEdit={handleEdit} active={active} setActive={setActive} />
+            <EditHeader lead={lead} loading={loading} onEdit={handleSave} active={active} setActive={setActive} />
 
             {active === 'Insight' && <InsightTab lead={lead} onSchedule={() => setActive('meeting')} />}
 

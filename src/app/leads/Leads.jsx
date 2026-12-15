@@ -8,6 +8,8 @@ import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { Search, Plus, EllipsisVertical, Upload, Download, ArrowUpDown, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
 
 import DynamicTable from '@/components/user/ui/DynamicTable';
 import ImportLeadsModal from '@/components/user/leads/main/ImportLeadsModal';
@@ -118,7 +120,13 @@ const columns = [
 
 export default function Leads() {
     const router = useRouter();
-
+    const user = useSelector((state) => state.userAuth.user);
+    console.log(user)
+    const canAccessLeads = hasPermission(user?.roleId, 'leads', 'access');
+    const canAddLead = hasPermission(user?.roleId, 'leads', 'add');
+    const canEditLead = hasPermission(user?.roleId, 'leads', 'edit');
+    const canImportLeads = hasPermission(user?.roleId, 'leads', 'import');
+    const canExportLeads = hasPermission(user?.roleId, 'leads', 'export');
     const [leads, setLeads] = useState([]);
     const [page, setPage] = useState(1);
     const [total, setTotal] = useState(0);
@@ -227,6 +235,27 @@ export default function Leads() {
         console.log('Export leads');
     };
 
+    if (!user) {
+        return (
+            <div className="flex min-h-[60vh] items-center justify-center">
+                Loading...
+            </div>
+        );
+    }
+
+    if (!canAccessLeads) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] flex-col items-center justify-center text-center">
+                <h2 className="text-xl font-semibold">
+                    Access Denied
+                </h2>
+                <p className="mt-2 text-sm opacity-60">
+                    You don't have permission to access leads.
+                </p>
+            </div>
+        );
+    }
+
     return (
         <div className="bg-surface text-app min-h-[calc(100vh-64px)] p-3 sm:p-4 md:p-6">
             {/* HEADER */}
@@ -277,57 +306,70 @@ export default function Leads() {
                         </div>
                         {/* ROW 2 — ADD + FILTER + MENU */}
                         <div className="flex w-full items-center justify-evenly gap-2 sm:w-auto sm:justify-start sm:gap-3">
-                            {/* ADD LEAD — DESKTOP */}
-                            <Link
-                                href="/leads/new"
-                                className="btn-primary hidden h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:flex"
-                            >
-                                <Plus size={17} />
-                                Add Lead
-                            </Link>
+                            {canAddLead && (
+                                <>
+                                    {/* DESKTOP */}
+                                    <Link
+                                        href="/leads/new"
+                                        className="btn-primary hidden h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:flex"
+                                    >
+                                        <Plus size={17} />
+                                        Add Lead
+                                    </Link>
 
-                            {/* ADD LEAD — MOBILE */}
-                            <Link
-                                href="/leads/new"
-                                className="btn-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm sm:hidden"
-                                aria-label="Add Lead"
-                            >
-                                <Plus size={18} />
-                            </Link>
+                                    {/* MOBILE */}
+                                    <Link
+                                        href="/leads/new"
+                                        className="btn-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm sm:hidden"
+                                        aria-label="Add Lead"
+                                    >
+                                        <Plus size={18} />
+                                    </Link>
+                                </>
+                            )}
 
                             {/* MORE MENU */}
-                            <div className="relative shrink-0" ref={menuRef}>
-                                <button
-                                    type="button"
-                                    onClick={() => setMenuOpen((prev) => !prev)}
-                                    className="border-app bg-app flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition-all hover:shadow-md"
-                                    aria-label="More options"
-                                >
-                                    <EllipsisVertical size={18} />
-                                </button>
+                            {(canImportLeads || canExportLeads) && (
+                                <div className="relative shrink-0" ref={menuRef}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMenuOpen((prev) => !prev)}
+                                        className="border-app bg-app flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition-all hover:shadow-md"
+                                        aria-label="More options"
+                                    >
+                                        <EllipsisVertical size={18} />
+                                    </button>
 
-                                {menuOpen && (
-                                    <div className="border-app bg-app absolute top-12 right-0 z-50 w-44 overflow-hidden rounded-xl border shadow-lg">
-                                        <button
-                                            type="button"
-                                            onClick={handleExport}
-                                            className="hover:bg-surface flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors"
-                                        >
-                                            <Download size={17} className="opacity-70" />
-                                            <span>Export Leads</span>
-                                        </button>
+                                    {menuOpen && (
+                                        <div className="border-app bg-app absolute top-12 right-0 z-50 w-44 overflow-hidden rounded-xl border shadow-lg">
 
-                                        <button
-                                            type="button"
-                                            onClick={handleImport}
-                                            className="hover:bg-surface flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors"
-                                        >
-                                            <Upload size={17} className="opacity-70" />
-                                            <span>Import Leads</span>
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
+                                            {canExportLeads && (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleExport}
+                                                    className="hover:bg-surface flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors"
+                                                >
+                                                    <Download size={17} className="opacity-70" />
+                                                    <span>Export Leads</span>
+                                                </button>
+                                            )}
+
+                                            {canImportLeads && (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleImport}
+                                                    className="hover:bg-surface flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors"
+                                                >
+                                                    <Upload size={17} className="opacity-70" />
+                                                    <span>Import Leads</span>
+                                                </button>
+                                            )}
+
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             {/* FILTER */}
                             <div ref={filterRef} className="relative shrink-0">
                                 <LeadsFilter

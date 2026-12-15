@@ -1,17 +1,11 @@
 // src/app/providers.jsx
-//
 'use client';
 
 import { useEffect, useState } from 'react';
-
 import { Provider, useDispatch } from 'react-redux';
-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-
 import { store } from '@/redux/store';
-
 import ThemeProvider from './ThemeProvider';
-
 import { getMe } from '@/redux/user/userAuthSlice';
 
 export default function Providers({ children }) {

@@ -28,7 +28,7 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [permissions, setPermissions] = useState({});
-
+    const isSystemRole = Boolean(role?.isSystemRole);
     /*
      * Convert database permissions into UI state
      *
@@ -57,17 +57,22 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
         const state = {};
 
         PERMISSION_MODULES.forEach((module) => {
-            const existingPermission = rolePermissions.find((permission) => permission?.module === module.key);
+            const existingPermission = rolePermissions.find(
+                (permission) => permission?.module === module.key
+            );
 
             state[module.key] = {
-                // New/default role = ALL
                 scope: existingPermission?.scope || 'all',
             };
 
             PERMISSION_ACTIONS.forEach((action) => {
                 const available = module.actions.includes(action.key);
 
-                state[module.key][action.key] = available ? (existingPermission ? existingPermission.actions?.includes(action.key) : true) : false;
+                // IMPORTANT:
+                // If module does not exist in DB, all permissions remain false.
+                state[module.key][action.key] =
+                    available &&
+                    Boolean(existingPermission?.actions?.includes(action.key));
             });
         });
 
@@ -76,27 +81,46 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
 
     // LOAD PERMISSIONS
     useEffect(() => {
-        if (!role) {
+        if (!isOpen || !role) {
+            setEditing(false);
             setPermissions({});
             return;
         }
 
-        setPermissions(buildPermissionState(role.permissions));
-    }, [role]);
+        setEditing(false);
+        setPermissions(buildPermissionState(role.permissions || []));
+    }, [isOpen, role]);
+
 
     // TOGGLE ACTION
     const togglePermission = (moduleKey, actionKey) => {
         if (!editing) return;
 
-        setPermissions((prev) => ({
-            ...prev,
+        setPermissions((prev) => {
+            const currentModule = prev[moduleKey] || {};
 
-            [moduleKey]: {
-                ...prev[moduleKey],
+            const updatedModule = {
+                ...currentModule,
+                [actionKey]: !currentModule[actionKey],
+            };
 
-                [actionKey]: !prev[moduleKey]?.[actionKey],
-            },
-        }));
+            // If Access is disabled, disable every action
+            if (actionKey === 'access' && !updatedModule.access) {
+                PERMISSION_ACTIONS.forEach((action) => {
+                    updatedModule[action.key] = false;
+                });
+            }
+
+            // If any action is enabled, automatically enable Access
+            if (actionKey !== 'access' && updatedModule[actionKey]) {
+                updatedModule.access = true;
+            }
+
+            return {
+                ...prev,
+                [moduleKey]: updatedModule,
+            };
+        });
     };
 
     // CHANGE SCOPE
@@ -127,33 +151,26 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
             PERMISSION_MODULES.forEach((module) => {
                 const modulePermission = permissions[module.key];
 
-                if (!modulePermission) return;
+                if (!modulePermission || !modulePermission.access) return;
 
-                const actions = PERMISSION_ACTIONS.filter((action) => module.actions.includes(action.key) && modulePermission[action.key]).map(
-                    (action) => action.key
-                );
+                const actions = PERMISSION_ACTIONS
+                    .filter(
+                        (action) =>
+                            module.actions.includes(action.key) &&
+                            modulePermission[action.key]
+                    )
+                    .map((action) => action.key);
 
-                /*
-                 * Only save modules that have at least
-                 * one permission.
-                 */
-                if (actions.length > 0) {
-                    permissionArray.push({
-                        module: module.key,
-                        actions,
-                        scope: modulePermission.scope || 'all',
-                    });
-                }
+                permissionArray.push({
+                    module: module.key,
+                    actions,
+                    scope: modulePermission.scope || 'all',
+                });
             });
 
-            const response = await axios.put(
-                `/api/user/roles/${role._id}/permissions`,
-                {
-                    permissions: permissionArray,
-                },
-                {
-                    withCredentials: true,
-                }
+            const response = await axios.put(`/api/user/roles/${role._id}/permissions`,
+                { permissions: permissionArray, },
+                { withCredentials: true, }
             );
 
             if (!response.data.success) {
@@ -211,7 +228,11 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
                         <div className="text-base font-semibold">{role.name} — Permissions</div>
 
                         <div className="mt-1 text-xs opacity-60">
-                            {editing ? 'Edit permissions and save your changes' : 'Live from database · Click Edit to make changes'}
+                            {isSystemRole
+                                ? 'System role permissions cannot be changed.'
+                                : editing
+                                    ? 'Edit permissions and save your changes'
+                                    : 'Live from database · Click Edit to make changes'}
                         </div>
                     </div>
                 </div>
@@ -310,10 +331,15 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
                             Close
                         </button>
 
-                        <button onClick={() => setEditing(true)} className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2 text-xs">
-                            <Pencil size={14} />
-                            Edit Permissions
-                        </button>
+                        {!isSystemRole && (
+                            <button
+                                onClick={() => setEditing(true)}
+                                className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2 text-xs"
+                            >
+                                <Pencil size={14} />
+                                Edit Permissions
+                            </button>
+                        )}
                     </>
                 ) : (
                     <>

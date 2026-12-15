@@ -3,6 +3,7 @@
 import User from '@/models/user.model.js';
 import { hashPassword } from '@/utils/hashPassword';
 import Role from '@/models/role.model.js';
+import Company from '@/models/company.model';
 
 export const getAllUsersService = async (userId, query = {}) => {
     const currentUser = await User.findById(userId).select('companyId');
@@ -85,9 +86,7 @@ export const createUserService = async (currentUser, body) => {
     // ---------------------------------------
     // CHECK CREATE USER PERMISSION
     // ---------------------------------------
-
     const teamPermission = role.permissions?.find((permission) => permission.module === 'team_management');
-
     const canCreateUser = role.isSystemRole || teamPermission?.actions?.includes('add');
 
     if (!canCreateUser) {
@@ -97,7 +96,6 @@ export const createUserService = async (currentUser, body) => {
     // ---------------------------------------
     // GET BODY
     // ---------------------------------------
-
     const { name, email, phone, password, roleId, status = 'active', leadSources = [] } = body;
 
     // ---------------------------------------
@@ -176,6 +174,30 @@ export const createUserService = async (currentUser, body) => {
     const allowedLeadSources = ['facebook', 'google', 'website', 'whatsapp', 'manual', 'indiamart', 'tradeindia', 'other'];
 
     const cleanLeadSources = Array.isArray(leadSources) ? [...new Set(leadSources.filter((source) => allowedLeadSources.includes(source)))] : [];
+
+    // ---------------------------------------
+    // CHECK COMPANY EMPLOYEE LIMIT
+    // ---------------------------------------
+
+    const company = await Company.findById(currentUser.companyId).select('maxEmployees');
+
+    if (!company) {
+        throw new Error('Company not found.');
+    }
+
+    const maxEmployees = company.maxEmployees;
+
+    if (maxEmployees !== undefined && maxEmployees !== null) {
+        const totalEmployees = await User.countDocuments({
+            companyId: currentUser.companyId,
+        });
+
+        if (totalEmployees >= maxEmployees) {
+            throw new Error(
+                `Your company has reached its employee limit of ${maxEmployees}. Please upgrade your plan to add more users.`
+            );
+        }
+    }
 
     // ---------------------------------------
     // HASH PASSWORD
