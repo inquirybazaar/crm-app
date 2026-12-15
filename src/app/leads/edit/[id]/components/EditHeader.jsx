@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { Activity, ArrowLeft, ClipboardCheck, FileText, LaptopMinimalCheck, Phone, TrendingUp, User } from 'lucide-react';
 
-export default function EditHeader({ lead, loading, onEdit, active, setActive }) {
+export default function EditHeader({ lead, loading, onEdit, active, setActive, canEdit = false, canAccessTasks = false, }) {
     const tabs = [
         { id: 'Insight', label: 'Insight', icon: User },
         { id: 'overview', label: 'Overview', icon: User },
@@ -13,7 +13,9 @@ export default function EditHeader({ lead, loading, onEdit, active, setActive })
         { id: 'activities', label: 'Activities', icon: Activity, badge: lead?.activities?.length || '0' },
         { id: 'calls', label: 'Call History', icon: Phone, badge: lead?.callCount || '0' },
         { id: 'stage', label: 'Stage History', icon: TrendingUp, badge: lead?.stageHistory?.length || '0' },
-        { id: 'task', label: 'Tasks', icon: ClipboardCheck, badge: lead?.taskCount || '0' },
+        ...(canAccessTasks
+            ? [{ id: 'task', label: 'Tasks', icon: ClipboardCheck, badge: lead?.taskCount || '0' }]
+            : []),
     ];
 
     return (
@@ -38,9 +40,10 @@ export default function EditHeader({ lead, loading, onEdit, active, setActive })
                     <Link href="/leads" className="bg-app border-app hover-app text-app flex h-8 items-center rounded-lg border px-3">
                         Cancel
                     </Link>
-                    <button disabled={loading} onClick={onEdit} className="btn-primary h-8 rounded-lg px-3">
-                        {loading ? 'Editing' : 'Edit Lead'}
-                    </button>
+                    {canEdit && (
+                        <button disabled={loading} onClick={onEdit} className="btn-primary h-8 rounded-lg px-3">
+                            {loading ? 'Editing' : 'Edit Lead'}
+                        </button>)}
                 </div>
             </div>
 
@@ -53,17 +56,15 @@ export default function EditHeader({ lead, loading, onEdit, active, setActive })
                         <button
                             key={tab.id}
                             onClick={() => setActive(tab.id)}
-                            className={`relative flex h-11 min-w-max items-center justify-center gap-2 border-b-2 px-5 text-sm font-medium whitespace-nowrap transition-all duration-200 ${
-                                isActive ? 'border-blue-600 bg-blue-500/10 text-blue-600 dark:text-blue-400' : 'text-app hover-app border-transparent'
-                            }`}
+                            className={`relative flex h-11 min-w-max items-center justify-center gap-2 border-b-2 px-5 text-sm font-medium whitespace-nowrap transition-all duration-200 ${isActive ? 'border-blue-600 bg-blue-500/10 text-blue-600 dark:text-blue-400' : 'text-app hover-app border-transparent'
+                                }`}
                         >
                             <Icon size={16} />
                             <span>{tab.label}</span>
                             {tab.badge && (
                                 <span
-                                    className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[10px] ${
-                                        isActive ? 'bg-blue-600 text-white' : 'bg-app border-app text-app border'
-                                    }`}
+                                    className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[10px] ${isActive ? 'bg-blue-600 text-white' : 'bg-app border-app text-app border'
+                                        }`}
                                 >
                                     {tab.badge}
                                 </span>

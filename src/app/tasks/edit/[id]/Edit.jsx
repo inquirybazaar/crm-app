@@ -3,11 +3,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-
 import { Loader2, ClipboardCheck } from 'lucide-react';
-
 import { useParams, useRouter } from 'next/navigation';
-
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
@@ -15,11 +12,16 @@ import TaskHeader from './components/TaskHeader';
 import TaskForm from './components/TaskForm';
 import TaskLeadInfo from './components/TaskLeadInfo';
 import TaskActions from './components/TaskActions';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
 
 export default function Edit() {
     const { id } = useParams();
     const router = useRouter();
+    const user = useSelector((state) => state.userAuth.user);
 
+    const canAccessTasks = hasPermission(user?.roleId, 'tasks', 'access');
+    const canEditTask = hasPermission(user?.roleId, 'tasks', 'edit');
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
@@ -148,6 +150,11 @@ export default function Edit() {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        if (!canEditTask) {
+            toast.error('You do not have permission to edit tasks.');
+            return;
+        }
+
         if (!form.title.trim()) {
             toast.error('Task title is required.');
             return;
@@ -250,9 +257,22 @@ export default function Edit() {
         );
     }
 
-    /* =====================================================
-       UI
-    ===================================================== */
+    if (!user) {
+        return <div className="p-6">Loading...</div>;
+    }
+
+    if (!canAccessTasks) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center p-6">
+                <div className="text-center">
+                    <h2 className="text-lg font-semibold">Access Denied</h2>
+                    <p className="mt-2 text-sm opacity-60">
+                        You do not have permission to access tasks.
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="bg-surface text-app min-h-[calc(100vh-64px)] px-4 py-5 sm:p-6">

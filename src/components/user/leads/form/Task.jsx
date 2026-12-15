@@ -13,24 +13,22 @@ import SelectInput from '../../ui/SelectInput';
 
 import toast from 'react-hot-toast';
 import axios from 'axios';
-
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
 import { useRouter } from 'next/navigation';
 
 export default function Task({ lead, getLead, users = [], usersLoading = false }) {
     // ================= ROUTER =================
-
     const router = useRouter();
-
-    // ================= STATE =================
-
     const [open, setOpen] = useState(false);
-
     const [loading, setLoading] = useState(false);
-
     const [tasks, setTasks] = useState([]);
+    const user = useSelector((state) => state.userAuth.user);
+
+    const canAddTask = hasPermission(user?.roleId, 'tasks', 'add');
+    const canEditTask = hasPermission(user?.roleId, 'tasks', 'edit');
 
     // ================= FORM =================
-
     const [form, setForm] = useState({
         title: '',
         priority: 'medium',
@@ -75,7 +73,6 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
     // ============================================================
     // GET TASKS
     // ============================================================
-
     const getTasks = async () => {
         if (!lead?._id) {
             return;
@@ -97,7 +94,6 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
     // ============================================================
     // LOAD TASKS
     // ============================================================
-
     useEffect(() => {
         if (lead?._id) {
             setForm((prev) => ({
@@ -112,7 +108,6 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
     // ============================================================
     // RESET FORM
     // ============================================================
-
     const resetForm = () => {
         setForm({
             title: '',
@@ -134,7 +129,6 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
     // ============================================================
     // CREATE TASK
     // ============================================================
-
     const handleSave = async () => {
         // ---------------- TITLE ----------------
 
@@ -219,8 +213,7 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
 
     // ============================================================
     // UPDATE TASK STATUS
-    // ============================================================
-
+    // ===========================================================
     const updateTaskStatus = async (taskId, status) => {
         const confirmed = window.confirm(`Are you sure you want to mark this task as "${status}"?`);
 
@@ -262,7 +255,6 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
     // ============================================================
     // EDIT TASK
     // ============================================================
-
     const handleEditTask = (task) => {
         if (!task?._id) {
             toast.error('Task ID not found.');
@@ -273,35 +265,22 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
         router.push(`/tasks/edit/${task._id}?returnTo=${encodeURIComponent(`/leads/edit/${lead._id}`)}`);
     };
 
-    // ============================================================
-    // UI
-    // ============================================================
-
     return (
         <>
-            {/* ====================================================
-                TASK CARD
-            ==================================================== */}
-
             <div className="bg-card border-app text-app rounded-2xl border p-5">
-                {/* =================================================
-                    HEADER
-                ================================================= */}
-
                 <div className="flex items-center justify-between">
                     <h3 className="text-muted text-xs font-semibold tracking-widest uppercase">Tasks</h3>
 
                     {/* ================= ADD TASK ================= */}
-
-                    <button type="button" onClick={() => setOpen(true)} className="bg-app border-app hover-app text-app rounded-lg border p-2" title="Add Task">
-                        <Plus size={16} />
-                    </button>
+                    {canAddTask && (
+                        <button type="button" onClick={() => setOpen(true)} className="bg-app border-app hover-app text-app rounded-lg border p-2" title="Add Task">
+                            <Plus size={16} />
+                        </button>)}
                 </div>
 
                 {/* =================================================
                     DIVIDER
                 ================================================= */}
-
                 <div className="border-app my-4 border-b" />
 
                 {/* =================================================
@@ -319,17 +298,9 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
                         <p className="text-muted mt-1 text-xs">Tasks history will appear here.</p>
                     </div>
                 ) : (
-                    /* =================================================
-                        TASK LIST
-                    ================================================= */
-
                     <div className="space-y-3">
                         {tasks.map((task) => (
                             <div key={task._id} className="border-app bg-app rounded-xl border p-4">
-                                {/* =================================
-                                        TASK HEADER
-                                    ================================= */}
-
                                 <div className="flex justify-between gap-3">
                                     <div className="min-w-0">
                                         <h4 className="text-sm font-semibold break-words">{task.title}</h4>
@@ -340,39 +311,25 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
                                     <span className="shrink-0 text-xs capitalize">{task.priority}</span>
                                 </div>
 
-                                {/* =================================
-                                        TASK INFO
-                                    ================================= */}
-
                                 <div className="text-muted mt-3 flex flex-wrap gap-3 text-xs">
                                     <span>Due: {task.dueDate ? new Date(task.dueDate).toLocaleString() : '-'}</span>
 
                                     <span>Assigned: {task.assignedTo?.name || '-'}</span>
                                 </div>
 
-                                {/* =================================
-                                        TASK ACTIONS
-                                    ================================= */}
-
                                 <div className="mt-3 flex flex-wrap gap-2">
-                                    {/* ============================
-                                            EDIT
-                                        ============================ */}
+                                    {canEditTask && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleEditTask(task)}
+                                            className="border-app hover-app flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition"
+                                        >
+                                            <Pencil size={13} />
+                                            Edit
+                                        </button>
+                                    )}
 
-                                    <button
-                                        type="button"
-                                        onClick={() => handleEditTask(task)}
-                                        className="border-app hover-app flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition"
-                                    >
-                                        <Pencil size={13} />
-                                        Edit
-                                    </button>
-
-                                    {/* ============================
-                                            COMPLETE / CANCEL
-                                        ============================ */}
-
-                                    {task.status === 'pending' && (
+                                    {canEditTask && task.status === 'pending' && (
                                         <>
                                             <button
                                                 type="button"
@@ -392,10 +349,6 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
                                         </>
                                     )}
 
-                                    {/* ============================
-                                            NON-PENDING STATUS
-                                        ============================ */}
-
                                     {task.status !== 'pending' && <span className="flex items-center px-2 text-xs capitalize opacity-70">{task.status}</span>}
                                 </div>
                             </div>
@@ -407,149 +360,149 @@ export default function Task({ lead, getLead, users = [], usersLoading = false }
             {/* ====================================================
                 ADD TASK MODAL
             ==================================================== */}
+            {canAddTask && (
+                <Modal isOpen={open} onClose={() => setOpen(false)} size="md">
+                    <Modal.Header>Add Task</Modal.Header>
 
-            <Modal isOpen={open} onClose={() => setOpen(false)} size="md">
-                <Modal.Header>Add Task</Modal.Header>
-
-                <Modal.Body>
-                    <div className="space-y-2">
-                        {/* =========================================
+                    <Modal.Body>
+                        <div className="space-y-2">
+                            {/* =========================================
                             TITLE + PRIORITY
                         ========================================= */}
 
-                        <div className="grid gap-2 md:grid-cols-2">
-                            <Input label="Task Title" required name="title" value={form.title} onChange={handleChange} placeholder="Enter task title" />
+                            <div className="grid gap-2 md:grid-cols-2">
+                                <Input label="Task Title" required name="title" value={form.title} onChange={handleChange} placeholder="Enter task title" />
 
-                            <SelectInput
-                                label="Priority"
-                                name="priority"
-                                value={form.priority}
-                                onChange={handleChange}
-                                options={[
-                                    {
-                                        label: 'Low',
-                                        value: 'low',
-                                    },
-                                    {
-                                        label: 'Medium',
-                                        value: 'medium',
-                                    },
-                                    {
-                                        label: 'High',
-                                        value: 'high',
-                                    },
-                                    {
-                                        label: 'Urgent',
-                                        value: 'urgent',
-                                    },
-                                ]}
-                            />
-                        </div>
+                                <SelectInput
+                                    label="Priority"
+                                    name="priority"
+                                    value={form.priority}
+                                    onChange={handleChange}
+                                    options={[
+                                        {
+                                            label: 'Low',
+                                            value: 'low',
+                                        },
+                                        {
+                                            label: 'Medium',
+                                            value: 'medium',
+                                        },
+                                        {
+                                            label: 'High',
+                                            value: 'high',
+                                        },
+                                        {
+                                            label: 'Urgent',
+                                            value: 'urgent',
+                                        },
+                                    ]}
+                                />
+                            </div>
 
-                        {/* =========================================
+                            {/* =========================================
                             LEAD + ASSIGNED USER
                         ========================================= */}
 
-                        <div className="grid gap-2 md:grid-cols-2">
-                            <SelectInput
-                                label="Related Lead"
-                                required
-                                name="leadId"
-                                value={form.leadId || lead?._id}
-                                onChange={handleChange}
-                                disabled
-                                options={[
-                                    {
-                                        label: lead?.name,
-                                        value: lead?._id,
-                                    },
-                                ]}
-                            />
+                            <div className="grid gap-2 md:grid-cols-2">
+                                <SelectInput
+                                    label="Related Lead"
+                                    required
+                                    name="leadId"
+                                    value={form.leadId || lead?._id}
+                                    onChange={handleChange}
+                                    disabled
+                                    options={[
+                                        {
+                                            label: lead?.name,
+                                            value: lead?._id,
+                                        },
+                                    ]}
+                                />
 
-                            <SelectInput
-                                label="Assigned To"
-                                required
-                                name="assignedTo"
-                                value={form.assignedTo}
-                                onChange={handleChange}
-                                disabled={usersLoading}
-                                options={[
-                                    ...users.map((user) => ({
-                                        label: `${user.name} (${user.roleId?.name})`,
-                                        value: user._id,
-                                    })),
-                                ]}
-                            />
-                        </div>
+                                <SelectInput
+                                    label="Assigned To"
+                                    required
+                                    name="assignedTo"
+                                    value={form.assignedTo}
+                                    onChange={handleChange}
+                                    disabled={usersLoading}
+                                    options={[
+                                        ...users.map((user) => ({
+                                            label: `${user.name} (${user.roleId?.name})`,
+                                            value: user._id,
+                                        })),
+                                    ]}
+                                />
+                            </div>
 
-                        {/* =========================================
+                            {/* =========================================
                             DATE + REMINDER
                         ========================================= */}
 
-                        <div className="grid gap-2 md:grid-cols-2">
-                            <Input
-                                label="Due Date & Time"
-                                required
-                                type="datetime-local"
-                                name="dueDate"
-                                value={form.dueDate}
-                                onChange={handleChange}
-                                min={getBrowserDateTime()}
-                            />
+                            <div className="grid gap-2 md:grid-cols-2">
+                                <Input
+                                    label="Due Date & Time"
+                                    required
+                                    type="datetime-local"
+                                    name="dueDate"
+                                    value={form.dueDate}
+                                    onChange={handleChange}
+                                    min={getBrowserDateTime()}
+                                />
 
-                            <SelectInput
-                                label="Add Reminder"
-                                name="reminderMinutes"
-                                value={String(form.reminderMinutes)}
-                                onChange={handleChange}
-                                options={[
-                                    {
-                                        label: 'None',
-                                        value: '0',
-                                    },
-                                    {
-                                        label: '5 minutes before',
-                                        value: '5',
-                                    },
-                                    {
-                                        label: '10 minutes before',
-                                        value: '10',
-                                    },
-                                    {
-                                        label: '15 minutes before',
-                                        value: '15',
-                                    },
-                                ]}
-                            />
-                        </div>
+                                <SelectInput
+                                    label="Add Reminder"
+                                    name="reminderMinutes"
+                                    value={String(form.reminderMinutes)}
+                                    onChange={handleChange}
+                                    options={[
+                                        {
+                                            label: 'None',
+                                            value: '0',
+                                        },
+                                        {
+                                            label: '5 minutes before',
+                                            value: '5',
+                                        },
+                                        {
+                                            label: '10 minutes before',
+                                            value: '10',
+                                        },
+                                        {
+                                            label: '15 minutes before',
+                                            value: '15',
+                                        },
+                                    ]}
+                                />
+                            </div>
 
-                        {/* =========================================
+                            {/* =========================================
                             DESCRIPTION
                         ========================================= */}
 
-                        <TextArea label="Description" name="description" value={form.description} onChange={handleChange} placeholder="Add task details..." />
-                    </div>
-                </Modal.Body>
+                            <TextArea label="Description" name="description" value={form.description} onChange={handleChange} placeholder="Add task details..." />
+                        </div>
+                    </Modal.Body>
 
-                {/* =================================================
+                    {/* =================================================
                     MODAL FOOTER
                 ================================================= */}
 
-                <Modal.Footer>
-                    <button type="button" onClick={() => setOpen(false)} className="border-app hover-app text-app rounded-lg border px-4 py-2 text-xs">
-                        Cancel
-                    </button>
+                    <Modal.Footer>
+                        <button type="button" onClick={() => setOpen(false)} className="border-app hover-app text-app rounded-lg border px-4 py-2 text-xs">
+                            Cancel
+                        </button>
 
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        disabled={loading}
-                        className="btn-primary rounded-lg px-4 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        {loading ? 'Saving...' : 'Save'}
-                    </button>
-                </Modal.Footer>
-            </Modal>
+                        <button
+                            type="button"
+                            onClick={handleSave}
+                            disabled={loading}
+                            className="btn-primary rounded-lg px-4 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {loading ? 'Saving...' : 'Save'}
+                        </button>
+                    </Modal.Footer>
+                </Modal>)}
         </>
     );
 }

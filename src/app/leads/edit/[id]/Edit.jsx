@@ -32,6 +32,7 @@ export default function Edit() {
 
     const canAccessLeads = hasPermission(user?.roleId, 'leads', 'access');
     const canEditLead = hasPermission(user?.roleId, 'leads', 'edit');
+    const canAccessTasks = hasPermission(user?.roleId, 'tasks', 'access');
 
     const handleSave = () => {
         if (!canEditLead) {
@@ -74,7 +75,7 @@ export default function Edit() {
 
     return (
         <div className="bg-surface min-h-screen">
-            <EditHeader lead={lead} loading={loading} onEdit={handleSave} active={active} setActive={setActive} />
+            <EditHeader lead={lead} loading={loading} onEdit={handleSave} active={active} setActive={setActive} canEdit={canEditLead} canAccessTasks={canAccessTasks} />
 
             {active === 'Insight' && <InsightTab lead={lead} onSchedule={() => setActive('meeting')} />}
 
@@ -113,15 +114,21 @@ export default function Edit() {
                     <Stage stage={lead?.stageHistory || []} />
                 </Wrap>
             )}
+
             {active === 'nostage' && (
                 <Wrap>
                     <Stage nostage={lead?.stageHistory || []} />
                 </Wrap>
             )}
 
-            {active === 'task' && (
+            {active === 'task' && canAccessTasks && (
                 <Wrap>
-                    <Task lead={lead} getLead={getLead} users={users} usersLoading={usersLoading} />
+                    <Task
+                        lead={lead}
+                        getLead={getLead}
+                        users={users}
+                        usersLoading={usersLoading}
+                    />
                 </Wrap>
             )}
         </div>

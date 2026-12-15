@@ -13,7 +13,8 @@ import { formatDueDate, isOverdue, sortTasks } from './components/TaskUtils';
 import toast from 'react-hot-toast';
 import axios from 'axios';
 import { useRouter } from 'next/navigation';
-
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
 // ============================================================
 // DUE DATE CELL — highlights red when overdue
 // ============================================================
@@ -23,9 +24,8 @@ function DueDateCell({ task }) {
 
     return (
         <span
-            className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] ${
-                overdue ? 'bg-red-500/10 font-semibold text-red-600 dark:text-red-400' : ''
-            }`}
+            className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] ${overdue ? 'bg-red-500/10 font-semibold text-red-600 dark:text-red-400' : ''
+                }`}
         >
             {formatDueDate(task?.dueDate)}
         </span>
@@ -67,11 +67,11 @@ const columns = [
 
 export default function Task() {
     const router = useRouter();
+    const user = useSelector((state) => state.userAuth.user);
 
-    // ========================================================
-    // STATE
-    // ========================================================
-
+    const canAccessTasks = hasPermission(user?.roleId, 'tasks', 'access');
+    const canAddTask = hasPermission(user?.roleId, 'tasks', 'add');
+    const canEditTask = hasPermission(user?.roleId, 'tasks', 'edit');
     const [page, setPage] = useState(1);
     const [tasks, setTasks] = useState([]);
     const [total, setTotal] = useState(0);
@@ -82,15 +82,8 @@ export default function Task() {
     const [assignedTo, setAssignedTo] = useState('');
     const [priority, setPriority] = useState('');
     const [stage, setStage] = useState([]); // multi-select
-
     const [sortBy, setSortBy] = useState('');
-
     const [rowsPerPage, setRowsPerPage] = useState(25);
-
-    // ========================================================
-    // SORTED TASKS (instant, no refetch)
-    // ========================================================
-
     const sortedTasks = useMemo(() => sortTasks(tasks, sortBy), [tasks, sortBy]);
 
     // ========================================================
@@ -173,16 +166,39 @@ export default function Task() {
     // ========================================================
 
     const handleTaskAction = (task) => {
+        if (!canEditTask) {
+            toast.error('You do not have permission to edit tasks.');
+            return;
+        }
+
         router.push(`/tasks/edit/${task._id}`);
     };
 
     const handleAddTask = () => {
+        if (!canAddTask) {
+            toast.error('You do not have permission to add tasks.');
+            return;
+        }
+
         router.push('/tasks/add');
     };
 
-    // ========================================================
-    // UI
-    // ========================================================
+    if (!user) {
+        return <div className="p-6">Loading...</div>;
+    }
+
+    if (!canAccessTasks) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center p-6">
+                <div className="text-center">
+                    <h2 className="text-lg font-semibold">Access Denied</h2>
+                    <p className="text-muted mt-2 text-sm">
+                        You do not have permission to access tasks.
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="bg-surface text-app min-h-[calc(100vh-64px)] p-6">
@@ -207,6 +223,7 @@ export default function Task() {
                         stage={stage}
                         setStage={setStage}
                         onAddTask={handleAddTask}
+                        canAddTask={canAddTask}
                     />
                 </div>
             </div>
