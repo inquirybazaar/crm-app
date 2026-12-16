@@ -259,9 +259,8 @@ function MobilePagination({ page, setPage, total, rowsPerPage, setRowsPerPage })
                         type="button"
                         disabled={totalPages === 0 || page >= totalPages}
                         onClick={() => go(page + 1)}
-                        className={`border-app h-9 rounded-lg border px-3 ${
-                            totalPages === 0 || page >= totalPages ? 'cursor-not-allowed opacity-50' : 'hover-app'
-                        }`}
+                        className={`border-app h-9 rounded-lg border px-3 ${totalPages === 0 || page >= totalPages ? 'cursor-not-allowed opacity-50' : 'hover-app'
+                            }`}
                     >
                         Next
                     </button>
@@ -336,9 +335,10 @@ export default function CallLog() {
     // ========================================================
 
     const handleRowAction = (row) => {
-        const leadId = row?.refId?._id;
-        if (leadId) {
-            router.push(`/leads/edit/${leadId}`);
+        const callId = row?._id;
+
+        if (callId) {
+            router.push(`/call-logs/edit/${callId}`);
         }
     };
 
