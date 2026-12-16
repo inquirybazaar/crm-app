@@ -1,120 +1,135 @@
 
-import { NextResponse } from "next/server";
-import mongoose from "mongoose";
+import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
+import { connectDB } from '@/config/db';
+import { getAuthenticatedAdmin } from '@/lib/admin/adminAuth';
+import Support from '@/models/support.model';
 
-import { connectDB } from "@/config/db";
-import Support from "@/models/support.model";
-import User from "@/models/user.model";
-import Company from "@/models/company.model";
-import AdminUser from "@/models/adminUser.model";
+const populateTicket = async (ticket) => {
+    await ticket.populate([
+        {
+            path: 'userId',
+            select: 'name email',
+        },
+        {
+            path: 'companyId',
+            select: 'name',
+        },
+        {
+            path: 'messages.senderId',
+            select: 'name email',
+        },
+    ]);
 
-import { getAuthenticatedAdmin } from "@/lib/admin/adminAuth";
+    return ticket;
+};
 
 export async function PATCH(request, { params }) {
     try {
         await connectDB();
 
-        const auth = await getAuthenticatedAdmin();
+        // Admin authentication
+        const auth = await getAuthenticatedAdmin(request);
 
-        if (!auth?.admin) {
+        if (auth.error) {
             return NextResponse.json(
-                { success: false, message: "Unauthorized" },
-                { status: 401 }
+                { message: auth.error },
+                { status: auth.status || 401 }
             );
         }
 
+        const admin = auth.admin;
         const { id } = await params;
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return NextResponse.json(
-                { success: false, message: "Invalid support ID" },
+                { message: 'Invalid support ticket ID.' },
                 { status: 400 }
             );
         }
 
-        const body = await request.json();
-        const { message, status } = body;
+        const { message, status } = await request.json();
 
-        const support = await Support.findById(id);
+        const ticket = await Support.findById(id);
 
-        if (!support) {
+        if (!ticket) {
             return NextResponse.json(
-                { success: false, message: "Support question not found" },
+                { message: 'Support ticket not found.' },
                 { status: 404 }
             );
         }
 
-        // Admin reply
+        // Add admin reply
         if (message !== undefined) {
-            if (
-                typeof message !== "string" ||
-                !message.trim() ||
-                message.trim().length > 5000
-            ) {
+            if (typeof message !== 'string' || !message.trim()) {
                 return NextResponse.json(
-                    {
-                        success: false,
-                        message: "Reply must be between 1 and 5000 characters",
-                    },
+                    { message: 'Reply message is required.' },
                     { status: 400 }
                 );
             }
 
-            if (support.status === "closed") {
+            if (message.trim().length > 5000) {
                 return NextResponse.json(
-                    {
-                        success: false,
-                        message: "Reopen this conversation before replying",
-                    },
+                    { message: 'Reply cannot exceed 5000 characters.' },
                     { status: 400 }
                 );
             }
 
-            support.messages.push({
-                senderId: auth.admin._id,
-                senderModel: "AdminUser",
-                senderRole: "admin",
+            if (ticket.status === 'closed') {
+                return NextResponse.json(
+                    { message: 'This conversation is closed. Reopen it before replying.' },
+                    { status: 400 }
+                );
+            }
+
+            ticket.messages.push({
+                senderId: admin._id,
+                senderModel: 'AdminUser',
+                senderRole: 'admin',
                 message: message.trim(),
             });
         }
 
-        // Update status
+        // Update ticket status
         if (status !== undefined) {
-            if (!["open", "closed"].includes(status)) {
+            if (!['open', 'closed'].includes(status)) {
                 return NextResponse.json(
-                    {
-                        success: false,
-                        message: "Invalid support status",
-                    },
+                    { message: 'Invalid ticket status.' },
                     { status: 400 }
                 );
             }
 
-            support.status = status;
+            ticket.status = status;
         }
 
-        await support.save();
+        if (message === undefined && status === undefined) {
+            return NextResponse.json(
+                { message: 'Nothing to update.' },
+                { status: 400 }
+            );
+        }
 
-        const updatedSupport = await Support.findById(id)
-            .populate("userId", "name email phone")
-            .populate("companyId", "name email website logoUrl")
-            .populate("messages.senderId", "name email profileImage role")
-            .lean();
+        await ticket.save();
 
-        return NextResponse.json({
-            success: true,
-            message: "Support updated successfully",
-            support: updatedSupport,
-        });
-
-    } catch (error) {
-        console.error("Admin Support PATCH Error:", error);
+        // Populate data required by the frontend
+        await populateTicket(ticket);
 
         return NextResponse.json(
             {
-                success: false,
-                message: "Failed to update support",
+                success: true,
+                message: message !== undefined
+                    ? 'Reply sent successfully.'
+                    : 'Ticket status updated successfully.',
+                support: ticket,
             },
+            { status: 200 }
+        );
+
+    } catch (error) {
+        console.error('Admin Support PATCH Error:', error);
+
+        return NextResponse.json(
+            { message: 'Failed to update support ticket.' },
             { status: 500 }
         );
     }
