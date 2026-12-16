@@ -24,6 +24,7 @@ export function middleware(request) {
         '/organization-settings',
         '/team-management',
         '/integration',
+        '/support',
         '/settings',
     ];
 
