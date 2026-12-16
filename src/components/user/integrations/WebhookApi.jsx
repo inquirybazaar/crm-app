@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
-export default function WebhookApi() {
+export default function WebhookApi({ canAdd, canEdit, canDelete }) {
     const [loading, setLoading] = useState(true);
     const [generating, setGenerating] = useState(false);
     const [webhookUrl, setWebhookUrl] = useState('');
@@ -172,15 +172,15 @@ export default function WebhookApi() {
                                 </p>
                             </div>
                         </div>
-
-                        <button
-                            onClick={handleGenerateApiKey}
-                            disabled={generating}
-                            className="border-app hover-app text-app flex h-8 items-center gap-2 rounded-lg border px-3 text-xs disabled:opacity-50"
-                        >
-                            <RefreshCw size={13} className={generating ? 'animate-spin' : ''} />
-                            {generating ? 'Generating...' : apiKeyPrefix ? 'Regenerate' : 'Generate API Key'}
-                        </button>
+                        {(canAdd || canEdit) && (
+                            <button
+                                onClick={handleGenerateApiKey}
+                                disabled={generating}
+                                className="border-app hover-app text-app flex h-8 items-center gap-2 rounded-lg border px-3 text-xs disabled:opacity-50"
+                            >
+                                <RefreshCw size={13} className={generating ? 'animate-spin' : ''} />
+                                {generating ? 'Generating...' : apiKeyPrefix ? 'Regenerate' : 'Generate API Key'}
+                            </button>)}
                     </div>
                 </div>
             </div>

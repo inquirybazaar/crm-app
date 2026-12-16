@@ -1,3 +1,4 @@
+
 // src/components/user/integrations/Meta.jsx
 
 'use client';
@@ -5,7 +6,11 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 
-export default function Meta() {
+export default function Meta({
+    canAdd = false,
+    canEdit = false,
+    canDelete = false,
+}) {
     const [loading, setLoading] = useState(true);
     const [connected, setConnected] = useState(false);
 
@@ -17,14 +22,21 @@ export default function Meta() {
     const [loadingAssets, setLoadingAssets] = useState(false);
     const [selectingAssets, setSelectingAssets] = useState(false);
 
+    // CONNECT FACEBOOK
     const handleConnect = () => {
+        if (!canAdd) return;
+
         window.location.href = '/api/user/meta/connect';
     };
 
-    // --------------------------------------------------
-    // Check Meta status
-    // --------------------------------------------------
+    // RECONNECT FACEBOOK
+    const handleReconnect = () => {
+        if (!canEdit) return;
 
+        window.location.href = '/api/user/meta/connect';
+    };
+
+    // CHECK META STATUS
     const checkStatus = async () => {
         try {
             setLoading(true);
@@ -44,10 +56,7 @@ export default function Meta() {
         }
     };
 
-    // --------------------------------------------------
-    // Fetch Meta Pages + Ad Accounts
-    // --------------------------------------------------
-
+    // FETCH META PAGES + AD ACCOUNTS
     const fetchAssets = async () => {
         try {
             setLoadingAssets(true);
@@ -60,16 +69,8 @@ export default function Meta() {
                 throw new Error(data.message || 'Failed to fetch Meta assets');
             }
 
-            const metaPages = data.assets?.pages || [];
-
-            const metaAdAccounts = data.assets?.adAccounts || [];
-
-            console.log('META PAGES:', metaPages);
-
-            console.log('META AD ACCOUNTS:', metaAdAccounts);
-
-            setPages(metaPages);
-            setAdAccounts(metaAdAccounts);
+            setPages(data.assets?.pages || []);
+            setAdAccounts(data.assets?.adAccounts || []);
         } catch (error) {
             console.error('Fetch Meta assets error:', error);
         } finally {
@@ -77,11 +78,10 @@ export default function Meta() {
         }
     };
 
-    // --------------------------------------------------
-    // Select Page + Ad Account
-    // --------------------------------------------------
-
+    // SELECT PAGE + AD ACCOUNT
     const handleSelectAssets = async (pageId, adAccountId = null) => {
+        if (!canEdit) return;
+
         try {
             setSelectingAssets(true);
 
@@ -97,10 +97,10 @@ export default function Meta() {
             );
 
             if (!data.success) {
-                throw new Error(data.message || 'Failed to connect Meta assets');
+                throw new Error(
+                    data.message || 'Failed to connect Meta assets'
+                );
             }
-
-            console.log('META ASSETS CONNECTED:', data);
 
             await checkStatus();
         } catch (error) {
@@ -110,35 +110,30 @@ export default function Meta() {
         }
     };
 
-    // --------------------------------------------------
-    // Initial status
-    // --------------------------------------------------
-
+    // INITIAL STATUS
     useEffect(() => {
         checkStatus();
     }, []);
 
-    // --------------------------------------------------
-    // Fetch assets after Meta connection
-    // --------------------------------------------------
-
+    // FETCH ASSETS AFTER META CONNECTION
     useEffect(() => {
         if (connected && !integration?.metadata?.pageId) {
             fetchAssets();
         }
     }, [connected, integration]);
 
-    // --------------------------------------------------
-    // Loading
-    // --------------------------------------------------
-
+    // LOADING
     if (loading) {
         return (
             <div className="space-y-5">
                 <div>
-                    <h2 className="text-app text-base font-semibold">Meta</h2>
+                    <h2 className="text-app text-base font-semibold">
+                        Meta
+                    </h2>
 
-                    <p className="text-muted mt-1 text-xs">Checking Meta connection...</p>
+                    <p className="text-muted mt-1 text-xs">
+                        Checking Meta connection...
+                    </p>
                 </div>
             </div>
         );
@@ -146,158 +141,241 @@ export default function Meta() {
 
     return (
         <div className="space-y-5">
-            {/* Header */}
 
+            {/* HEADER */}
             <div>
-                <h2 className="text-app text-base font-semibold">Meta</h2>
+                <h2 className="text-app text-base font-semibold">
+                    Meta
+                </h2>
 
-                <p className="text-muted mt-1 text-xs">Connect your Meta accounts to manage Facebook leads and conversations.</p>
+                <p className="text-muted mt-1 text-xs">
+                    Connect your Meta accounts to manage Facebook leads and
+                    conversations.
+                </p>
             </div>
 
-            {/* Meta Card */}
-
+            {/* META CARD */}
             <div className="max-w-xl">
                 <div className="group bg-app border-app rounded-2xl border p-5 transition-all duration-200 hover:border-blue-500/40 hover:shadow-lg">
-                    {/* Header */}
 
+                    {/* HEADER */}
                     <div className="flex items-start justify-between gap-4">
                         <div className="flex min-w-0 items-center gap-3">
                             <div className="border-app bg-surface flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border">
-                                <img src="/logos/facebook.png" alt="Facebook logo" className="h-8 w-8 object-contain" />
+                                <img
+                                    src="/logos/facebook.png"
+                                    alt="Facebook logo"
+                                    className="h-8 w-8 object-contain"
+                                />
                             </div>
 
                             <div className="min-w-0">
-                                <h3 className="text-app text-sm font-semibold">Facebook</h3>
+                                <h3 className="text-app text-sm font-semibold">
+                                    Facebook
+                                </h3>
 
                                 <div className="mt-1 flex items-center gap-1.5">
-                                    <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-blue-500'}`} />
+                                    <span
+                                        className={`h-1.5 w-1.5 rounded-full ${connected
+                                                ? 'bg-emerald-500'
+                                                : 'bg-blue-500'
+                                            }`}
+                                    />
 
-                                    <span className="text-muted text-[11px]">{connected ? 'Connected' : 'Available'}</span>
+                                    <span className="text-muted text-[11px]">
+                                        {connected ? 'Connected' : 'Available'}
+                                    </span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    {/* Description */}
+                    {/* DESCRIPTION */}
+                    <p className="text-muted mt-4 text-xs leading-5">
+                        Connect Facebook to receive leads from your business
+                        pages.
+                    </p>
 
-                    <p className="text-muted mt-4 text-xs leading-5">Connect Facebook to receive leads from your business pages.</p>
-
-                    {/* Not Connected */}
-
+                    {/* NOT CONNECTED */}
                     {!connected && (
-                        <button
-                            onClick={handleConnect}
-                            className="mt-5 h-9 w-full cursor-pointer rounded-lg bg-blue-600 text-xs font-medium text-white transition-colors hover:bg-blue-700"
-                        >
-                            Connect Facebook
-                        </button>
+                        <div className="mt-5">
+                            {canAdd ? (
+                                <button
+                                    onClick={handleConnect}
+                                    className="h-9 w-full cursor-pointer rounded-lg bg-blue-600 text-xs font-medium text-white transition-colors hover:bg-blue-700"
+                                >
+                                    Connect Facebook
+                                </button>
+                            ) : (
+                                <p className="rounded-lg bg-gray-500/5 p-3 text-xs text-muted">
+                                    You have view-only access. Contact your
+                                    administrator to connect Facebook.
+                                </p>
+                            )}
+                        </div>
                     )}
 
-                    {/* Connected */}
-
+                    {/* CONNECTED */}
                     {connected && (
                         <div className="mt-5 space-y-3">
-                            {/* -------------------------------- */}
-                            {/* Selected Page */}
-                            {/* -------------------------------- */}
 
+                            {/* SELECTED PAGE */}
                             {integration?.metadata?.pageId ? (
                                 <div className="border-app rounded-lg border p-3">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <p className="text-muted text-xs">Connected Page</p>
+                                            <p className="text-muted text-xs">
+                                                Connected Page
+                                            </p>
 
-                                            <p className="text-app mt-1 text-sm font-medium">{integration?.metadata?.pageName || 'Facebook Page'}</p>
+                                            <p className="text-app mt-1 text-sm font-medium">
+                                                {integration?.metadata?.pageName ||
+                                                    'Facebook Page'}
+                                            </p>
 
-                                            <p className="text-muted mt-1 text-[10px]">Page ID: {integration?.metadata?.pageId}</p>
+                                            <p className="text-muted mt-1 text-[10px]">
+                                                Page ID:{' '}
+                                                {integration?.metadata?.pageId}
+                                            </p>
                                         </div>
 
-                                        <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-500">Active</span>
+                                        <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-500">
+                                            Active
+                                        </span>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="space-y-3">
-                                    {/* Loading */}
 
-                                    {loadingAssets && <div className="text-muted text-xs">Loading Facebook Pages and Ad Accounts...</div>}
-
-                                    {/* Page Selection */}
-
-                                    {!loadingAssets && pages.length > 0 && (
-                                        <div className="space-y-2">
-                                            <p className="text-app text-xs font-medium">Select Facebook Page</p>
-
-                                            {pages.map((page) => (
-                                                <button
-                                                    key={page.id}
-                                                    disabled={selectingAssets}
-                                                    onClick={() => handleSelectAssets(page.id, adAccounts?.[0]?.id || null)}
-                                                    className="border-app flex w-full items-center justify-between rounded-lg border p-3 text-left transition-colors hover:border-blue-500/50 disabled:opacity-50"
-                                                >
-                                                    <div>
-                                                        <p className="text-app text-sm font-medium">{page.name}</p>
-
-                                                        <p className="text-muted mt-1 text-[10px]">{page.id}</p>
-                                                    </div>
-
-                                                    <span className="text-xs text-blue-500">Select</span>
-                                                </button>
-                                            ))}
+                                    {/* LOADING ASSETS */}
+                                    {loadingAssets && (
+                                        <div className="text-muted text-xs">
+                                            Loading Facebook Pages and Ad
+                                            Accounts...
                                         </div>
                                     )}
 
-                                    {/* No Pages */}
+                                    {/* PAGE SELECTION */}
+                                    {!loadingAssets && pages.length > 0 && (
+                                        <div className="space-y-2">
+                                            <p className="text-app text-xs font-medium">
+                                                Select Facebook Page
+                                            </p>
 
+                                            {canEdit ? (
+                                                pages.map((page) => (
+                                                    <button
+                                                        key={page.id}
+                                                        disabled={selectingAssets}
+                                                        onClick={() =>
+                                                            handleSelectAssets(
+                                                                page.id,
+                                                                adAccounts?.[0]?.id ||
+                                                                null
+                                                            )
+                                                        }
+                                                        className="border-app flex w-full items-center justify-between rounded-lg border p-3 text-left transition-colors hover:border-blue-500/50 disabled:opacity-50"
+                                                    >
+                                                        <div>
+                                                            <p className="text-app text-sm font-medium">
+                                                                {page.name}
+                                                            </p>
+
+                                                            <p className="text-muted mt-1 text-[10px]">
+                                                                {page.id}
+                                                            </p>
+                                                        </div>
+
+                                                        <span className="text-xs text-blue-500">
+                                                            {selectingAssets
+                                                                ? 'Connecting...'
+                                                                : 'Select'}
+                                                        </span>
+                                                    </button>
+                                                ))
+                                            ) : (
+                                                <>
+                                                    {pages.map((page) => (
+                                                        <div
+                                                            key={page.id}
+                                                            className="border-app flex w-full items-center justify-between rounded-lg border p-3"
+                                                        >
+                                                            <div>
+                                                                <p className="text-app text-sm font-medium">
+                                                                    {page.name}
+                                                                </p>
+
+                                                                <p className="text-muted mt-1 text-[10px]">
+                                                                    {page.id}
+                                                                </p>
+                                                            </div>
+
+                                                            <span className="text-muted text-xs">
+                                                                View only
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* NO PAGES */}
                                     {!loadingAssets && pages.length === 0 && (
                                         <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-3">
-                                            <p className="text-xs text-red-500">No Facebook Pages found.</p>
+                                            <p className="text-xs text-red-500">
+                                                No Facebook Pages found.
+                                            </p>
                                         </div>
                                     )}
                                 </div>
                             )}
 
-                            {/* -------------------------------- */}
-                            {/* Ad Account */}
-                            {/* -------------------------------- */}
-
+                            {/* AD ACCOUNT */}
                             {integration?.metadata?.adAccountId && (
                                 <div className="border-app rounded-lg border p-3">
-                                    <p className="text-muted text-xs">Connected Ad Account</p>
+                                    <p className="text-muted text-xs">
+                                        Connected Ad Account
+                                    </p>
 
                                     <p className="text-app mt-1 text-sm font-medium">
-                                        {integration?.metadata?.adAccountName || integration?.metadata?.adAccountId}
+                                        {integration?.metadata?.adAccountName ||
+                                            integration?.metadata?.adAccountId}
                                     </p>
                                 </div>
                             )}
 
-                            {/* -------------------------------- */}
-                            {/* Lead Webhook Status */}
-                            {/* -------------------------------- */}
-
+                            {/* LEAD WEBHOOK STATUS */}
                             {integration?.metadata?.leadgenSubscribed && (
                                 <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <p className="text-muted text-xs">Facebook Lead Webhook</p>
+                                            <p className="text-muted text-xs">
+                                                Facebook Lead Webhook
+                                            </p>
 
-                                            <p className="mt-1 text-sm font-medium text-emerald-500">Lead capture enabled</p>
+                                            <p className="mt-1 text-sm font-medium text-emerald-500">
+                                                Lead capture enabled
+                                            </p>
                                         </div>
 
-                                        <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-500">Active</span>
+                                        <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] text-emerald-500">
+                                            Active
+                                        </span>
                                     </div>
                                 </div>
                             )}
 
-                            {/* -------------------------------- */}
-                            {/* Reconnect */}
-                            {/* -------------------------------- */}
+                            {/* RECONNECT */}
+                            {canEdit && (
+                                <button
+                                    onClick={handleReconnect}
+                                    className="h-9 w-full cursor-pointer rounded-lg bg-gray-600 text-xs font-medium text-white transition-colors hover:bg-gray-700"
+                                >
+                                    Reconnect
+                                </button>
+                            )}
 
-                            <button
-                                onClick={handleConnect}
-                                className="h-9 w-full cursor-pointer rounded-lg bg-gray-600 text-xs font-medium text-white transition-colors hover:bg-gray-700"
-                            >
-                                Reconnect
-                            </button>
                         </div>
                     )}
                 </div>

@@ -1,7 +1,7 @@
 // src/utils/integrations/syncLeads.js
 
 import nodemailer from 'nodemailer';
-
+import mongoose from 'mongoose';
 import Integration from '@/models/integration.model';
 import Lead from '@/models/leads.model';
 import User from '@/models/user.model';
@@ -394,9 +394,9 @@ export async function syncBrandBnaloLeads(companyId) {
                 //
                 // rawResult gives us `lastErrorObject.updatedExisting`
                 // so we can tell insert vs. skip.
-
+                const companyObjectId = mongoose.Types.ObjectId.isValid(companyId) ? new mongoose.Types.ObjectId(companyId) : companyId;
                 const upsertKey = {
-                    companyId,
+                    companyId: companyObjectId,
                     source: 'website',
                     phone: phone || undefined,
                     createdAt: {
@@ -407,7 +407,7 @@ export async function syncBrandBnaloLeads(companyId) {
 
                 const upsertPayload = {
                     $setOnInsert: {
-                        companyId,
+                        companyId: companyObjectId,
                         source: 'website',
                         name: name || 'Website Lead',
                         phone,
@@ -423,12 +423,20 @@ export async function syncBrandBnaloLeads(companyId) {
                         status: 'open',
                         assignedTo: assignedUserId,
                         assignedAt: assignedUserId ? new Date() : null,
+
+                        // Preserve original vendor timestamps.
                         createdAt: leadCreatedAt,
                         updatedAt: leadUpdatedAt,
+
+                        notes: [],
+                        stageHistory: [],
+
                         activities: [
                             {
                                 type: 'lead_created',
                                 description: 'Lead imported from BrandBnalo website',
+                                createdAt: leadCreatedAt,
+                                updatedAt: leadUpdatedAt,
                             },
                         ],
                     },
@@ -437,28 +445,27 @@ export async function syncBrandBnaloLeads(companyId) {
                 let upsertResult;
 
                 try {
-                    upsertResult = await Lead.findOneAndUpdate(upsertKey, upsertPayload, {
-                        upsert: true,
-                        new: true,
-                        rawResult: true,
-                        setDefaultsOnInsert: true,
-                    });
+                    upsertResult = await Lead.collection.updateOne(upsertKey, upsertPayload, { upsert: true, });
                 } catch (err) {
-                    // Duplicate key error = a parallel tick won the race.
-                    // Treat as skipped, not failed.
                     if (err?.code === 11000) {
                         skipped++;
                         continue;
                     }
+
                     throw err;
                 }
 
-                const lead = upsertResult?.value;
-                const wasInserted = !upsertResult?.lastErrorObject?.updatedExisting;
-
+                // A newly inserted document has an upsertedId.
+                const wasInserted = upsertResult.upsertedCount === 1;
                 if (!wasInserted) {
                     skipped++;
                     continue;
+                }
+
+                // Fetch the newly inserted document using Mongoose.
+                const lead = await Lead.findById(upsertResult.upsertedId);
+                if (!lead) {
+                    throw new Error('Lead was inserted but could not be retrieved');
                 }
 
                 imported++;
@@ -475,7 +482,6 @@ export async function syncBrandBnaloLeads(companyId) {
                 // SEND EMAILS — only for freshly-inserted leads
                 // Fire-and-forget: never awaited, never blocks sync.
                 // --------------------------------------------
-
                 notifyNewLead({
                     companyId,
                     lead,
@@ -544,11 +550,11 @@ export async function syncBrandBnaloLeads(companyId) {
 
         console.log(
             `✅ Website sync completed — ` +
-                `API: ${leads.length}, ` +
-                `Imported: ${imported}, ` +
-                `Existing assigned: ${assignedExisting}, ` +
-                `Skipped: ${skipped}, ` +
-                `Failed: ${failed}`
+            `API: ${leads.length}, ` +
+            `Imported: ${imported}, ` +
+            `Existing assigned: ${assignedExisting}, ` +
+            `Skipped: ${skipped}, ` +
+            `Failed: ${failed}`
         );
 
         return {

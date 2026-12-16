@@ -3,13 +3,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { PhoneOff, Search, Filter, Phone, User as UserIcon, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
+import { PhoneOff, Search, Filter, Phone, User as UserIcon, Calendar, ChevronDown, ChevronUp, LockKeyhole } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
 import StatsHeader from '../../app/dashboard/components/StatsHeader';
 import DynamicTable from '@/components/user/ui/DynamicTable';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
+import Link from 'next/link';
 
 // ============================================================
 // STATUS BADGE
@@ -276,20 +279,17 @@ function MobilePagination({ page, setPage, total, rowsPerPage, setRowsPerPage })
 
 export default function CallLog() {
     const router = useRouter();
+    const user = useSelector((state) => state.userAuth.user);
 
+    // Main settings page access
+    const canAccess = hasPermission(user?.roleId, 'call_logs', 'access');
     const [calls, setCalls] = useState([]);
     const [loading, setLoading] = useState(true);
     const [total, setTotal] = useState(0);
-
     const [page, setPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState(25);
-
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
-
-    // ========================================================
-    // FETCH
-    // ========================================================
 
     const fetchCalls = useCallback(async () => {
         try {
@@ -320,6 +320,7 @@ export default function CallLog() {
     }, [page, rowsPerPage, search, statusFilter]);
 
     useEffect(() => {
+        if (!canAccess) return
         fetchCalls();
     }, [fetchCalls]);
 
@@ -330,10 +331,6 @@ export default function CallLog() {
         return () => clearTimeout(t);
     }, [search, statusFilter]);
 
-    // ========================================================
-    // ROW ACTION
-    // ========================================================
-
     const handleRowAction = (row) => {
         const callId = row?._id;
 
@@ -342,9 +339,25 @@ export default function CallLog() {
         }
     };
 
-    // ========================================================
-    // UI
-    // ========================================================
+    if (!canAccess) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center p-6">
+                <div className="text-center">
+                    <div className="bg-app border-app mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border">
+                        <LockKeyhole size={26} className="text-muted" />
+                    </div>
+                    <h2 className="text-base font-semibold">Access Denied</h2>
+                    <p className="text-muted mt-2 text-xs">
+                        You don't have permission to access Call Logs.
+                    </p>
+
+                    <Link href="/dashboard" className="btn-primary mt-5 inline-flex rounded-lg px-4 py-2">
+                        Back to Dashboard
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="bg-surface text-app min-h-[calc(100vh-64px)] p-3 sm:p-4 md:p-6">

@@ -4,14 +4,16 @@
 import Link from 'next/link';
 import { Activity, ArrowLeft, ClipboardCheck, FileText, LaptopMinimalCheck, Phone, TrendingUp, User } from 'lucide-react';
 
-export default function EditHeader({ lead, loading, onEdit, active, setActive, canEdit = false, canAccessTasks = false, }) {
+export default function EditHeader({ lead, loading, onEdit, active, setActive, canEdit = false, canAccessTasks = false, canAccessCall }) {
     const tabs = [
         { id: 'Insight', label: 'Insight', icon: User },
         { id: 'overview', label: 'Overview', icon: User },
         { id: 'meeting', label: 'Meetings', icon: LaptopMinimalCheck, badge: lead?.meetingCount || '0' },
         { id: 'notes', label: 'Notes', icon: FileText, badge: lead?.notes?.length || '0' },
         { id: 'activities', label: 'Activities', icon: Activity, badge: lead?.activities?.length || '0' },
-        { id: 'calls', label: 'Call History', icon: Phone, badge: lead?.callCount || '0' },
+        ...(canAccessCall
+            ? [{ id: 'calls', label: 'Call History', icon: Phone, badge: lead?.callCount || '0' },]
+            : []),
         { id: 'stage', label: 'Stage History', icon: TrendingUp, badge: lead?.stageHistory?.length || '0' },
         ...(canAccessTasks
             ? [{ id: 'task', label: 'Tasks', icon: ClipboardCheck, badge: lead?.taskCount || '0' }]

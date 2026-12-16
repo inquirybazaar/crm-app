@@ -1,6 +1,6 @@
-// src/app/team-management/user/[id]/User.jsx
 
 'use client';
+
 import { ArrowLeft, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -9,15 +9,39 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import Input from '@/components/user/ui/Input';
 import SelectInput from '@/components/user/ui/SelectInput';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
 
 export default function User() {
     const params = useParams();
     const router = useRouter();
     const id = params.id;
 
+    const currentUser = useSelector((state) => state.userAuth.user);
+
+    const canAccess = hasPermission(
+        currentUser?.roleId,
+        'team_management',
+        'access'
+    );
+
+    const canEdit = hasPermission(
+        currentUser?.roleId,
+        'team_management',
+        'edit'
+    );
+
+    const canDelete = hasPermission(
+        currentUser?.roleId,
+        'team_management',
+        'delete'
+    );
+
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [roles, setRoles] = useState([]);
+
     const [form, setForm] = useState({
         name: '',
         email: '',
@@ -29,6 +53,8 @@ export default function User() {
     });
 
     const handleChange = ({ target: { name, value } }) => {
+        if (!canEdit) return;
+
         setForm((prev) => ({
             ...prev,
             [name]: value,
@@ -40,7 +66,9 @@ export default function User() {
         try {
             setLoading(true);
 
-            const res = await axios.get(`/api/user/${id}`);
+            const res = await axios.get(`/api/user/${id}`, {
+                withCredentials: true,
+            });
 
             if (res.data.success) {
                 const user = res.data.user;
@@ -57,9 +85,7 @@ export default function User() {
             }
         } catch (error) {
             console.error(error);
-
             toast.error(error.response?.data?.message || 'Failed to load user');
-
             router.push('/team-management');
         } finally {
             setLoading(false);
@@ -69,7 +95,10 @@ export default function User() {
     // GET ROLES
     const getRoles = async () => {
         try {
-            const res = await axios.get('/api/user/roles');
+            const res = await axios.get('/api/user/roles', {
+                withCredentials: true,
+            });
+
             if (res.data.success) {
                 setRoles(res.data.roles || []);
             }
@@ -80,13 +109,18 @@ export default function User() {
 
     // LOAD DATA
     useEffect(() => {
-        if (!id) return;
+        if (!id || !canAccess) return;
+
         getUser();
         getRoles();
-    }, [id]);
+    }, [id, canAccess]);
 
     // UPDATE USER
     const handleUpdateUser = async () => {
+        if (!canEdit) {
+            return toast.error('You do not have permission to edit users.');
+        }
+
         try {
             setSaving(true);
 
@@ -96,52 +130,59 @@ export default function User() {
                 phone: form.phone.trim(),
                 roleId: form.roleId,
                 status: form.status,
-
-                // Lead sources configured for this user
                 leadSources: [...new Set(form.leadSources || [])],
             };
 
-            // Only send password if entered
             if (form.password.trim()) {
                 payload.password = form.password;
             }
 
-            const res = await axios.put(`/api/user/${id}`, payload);
+            const res = await axios.put(`/api/user/${id}`, payload, {
+                withCredentials: true,
+            });
 
             if (res.data.success) {
                 toast.success(res.data.message || 'User updated successfully');
 
-                // Show automatic lead assignment results, if returned by the API
                 if (res.data.assignment) {
                     const { matchedLeads, modifiedLeads } = res.data.assignment;
 
-                    toast.success(`${modifiedLeads ?? matchedLeads ?? 0} existing leads assigned to this user`);
+                    toast.success(
+                        `${modifiedLeads ?? matchedLeads ?? 0} existing leads assigned to this user`
+                    );
                 }
 
-                // Clear password field after successful update
                 setForm((prev) => ({
                     ...prev,
                     password: '',
                 }));
-
-                // Optional: redirect after updating
-                // router.push('/team-management');
             }
         } catch (error) {
             console.error('Update user error:', error);
-
             toast.error(error.response?.data?.message || 'Failed to update user');
         } finally {
             setSaving(false);
         }
     };
 
+    // DELETE USER
     const handleDeleteUser = async () => {
-        try {
-            const confirmed = window.confirm('Are you sure you want to delete this user?');
+        if (!canDelete) {
+            return toast.error('You do not have permission to delete users.');
+        }
 
-            if (!confirmed) return;
-            const res = await axios.delete(`/api/user/${id}`);
+        const confirmed = window.confirm(
+            'Are you sure you want to delete this user?'
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setDeleting(true);
+
+            const res = await axios.delete(`/api/user/${id}`, {
+                withCredentials: true,
+            });
 
             if (res.data.success) {
                 toast.success(res.data.message || 'User deleted successfully');
@@ -150,6 +191,8 @@ export default function User() {
         } catch (error) {
             console.error(error);
             toast.error(error.response?.data?.message || 'Failed to delete user');
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -162,57 +205,128 @@ export default function User() {
         );
     }
 
+    // ACCESS CHECK
+    if (!canAccess) {
+        return (
+            <div className="bg-surface text-app flex min-h-screen items-center justify-center p-5">
+                <div className="text-center">
+                    <h2 className="text-xl font-bold">Access Denied</h2>
+                    <p className="text-muted mt-2 text-sm">
+                        You do not have permission to view user details.
+                    </p>
+                    <Link
+                        href="/team-management"
+                        className="btn-primary mt-5 inline-flex rounded-lg px-4 py-2"
+                    >
+                        Back to Users
+                    </Link>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="bg-surface text-app min-h-screen">
-            {/* ================= HEADER ================= */}
+
+            {/* HEADER */}
             <div className="bg-surface border-app sticky top-16 z-40 flex h-16 items-center justify-between border-b px-1 md:px-8">
                 <div className="flex items-center gap-1 md:gap-2">
-                    <Link href="/team-management" className="bg-app border-app hover-app text-app rounded-xl border p-2">
+                    <Link
+                        href="/team-management"
+                        className="bg-app border-app hover-app text-app rounded-xl border p-2"
+                    >
                         <ArrowLeft size={20} />
                     </Link>
 
-                    <h1 className="text-app text-sm font-bold">Edit User</h1>
+                    <h1 className="text-app text-sm font-bold">
+                        User Details
+                    </h1>
                 </div>
 
-                <div className="flex items-center gap-1 text-sm md:gap-2">
-                    <button
-                        onClick={handleUpdateUser}
-                        disabled={saving}
-                        className="btn-primary border-app hover-app text-app flex items-center gap-2 rounded-lg border px-4 py-2 disabled:opacity-50"
-                    >
-                        <Edit size={16} />
-                        {saving ? 'Saving...' : 'Save Changes'}
-                    </button>
+                <div className="flex items-center gap-2">
 
-                    <button onClick={handleDeleteUser} className="border-app rounded-lg border bg-red-600 p-2 text-white hover:bg-red-700">
-                        <Trash2 size={18} />
-                    </button>
+                    {canEdit && (
+                        <button
+                            onClick={handleUpdateUser}
+                            disabled={saving}
+                            className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2 disabled:opacity-50"
+                        >
+                            <Edit size={16} />
+                            {saving ? 'Saving...' : 'Save Changes'}
+                        </button>
+                    )}
+
+                    {canDelete && (
+                        <button
+                            onClick={handleDeleteUser}
+                            disabled={deleting}
+                            className="rounded-lg border border-red-500 bg-red-600 p-2 text-white hover:bg-red-700 disabled:opacity-50"
+                        >
+                            <Trash2 size={18} />
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {/* ================= FORM ================= */}
+            {/* FORM */}
             <div className="mx-auto max-w-5xl px-3 py-6">
+                {!canEdit && (
+                    <div className="bg-app border-app text-muted mb-4 rounded-xl border p-3 text-sm">
+                        You have view-only access to this user.
+                    </div>
+                )}
+
                 <div className="bg-app border-app rounded-xl border p-5">
-                    <h2 className="mb-5 text-base font-semibold">User Information</h2>
+                    <h2 className="mb-5 text-base font-semibold">
+                        User Information
+                    </h2>
 
                     <div className="space-y-4">
-                        <div className="grid gap-3 md:grid-cols-2">
-                            <Input label="Name" required name="name" value={form.name} onChange={handleChange} placeholder="Enter name" />
 
-                            <Input label="Email" required type="email" name="email" value={form.email} onChange={handleChange} placeholder="Enter email" />
+                        <div className="grid gap-3 md:grid-cols-2">
+                            <Input
+                                label="Name"
+                                required
+                                name="name"
+                                value={form.name}
+                                onChange={handleChange}
+                                placeholder="Enter name"
+                                disabled={!canEdit}
+                            />
+
+                            <Input
+                                label="Email"
+                                required
+                                type="email"
+                                name="email"
+                                value={form.email}
+                                onChange={handleChange}
+                                placeholder="Enter email"
+                                disabled={!canEdit}
+                            />
                         </div>
 
                         <div className="grid gap-3 md:grid-cols-2">
-                            <Input label="Phone" required name="phone" value={form.phone} onChange={handleChange} placeholder="Enter phone" />
-
                             <Input
-                                label="Password"
-                                type="password"
-                                name="password"
-                                value={form.password}
+                                label="Phone"
+                                required
+                                name="phone"
+                                value={form.phone}
                                 onChange={handleChange}
-                                placeholder="Leave blank to keep current password"
+                                placeholder="Enter phone"
+                                disabled={!canEdit}
                             />
+
+                            {canEdit && (
+                                <Input
+                                    label="Password"
+                                    type="password"
+                                    name="password"
+                                    value={form.password}
+                                    onChange={handleChange}
+                                    placeholder="Leave blank to keep current password"
+                                />
+                            )}
                         </div>
 
                         <div className="grid gap-3 md:grid-cols-2">
@@ -222,12 +336,11 @@ export default function User() {
                                 required
                                 value={form.roleId}
                                 onChange={handleChange}
-                                options={[
-                                    ...roles.map((role) => ({
-                                        label: role.name,
-                                        value: role._id,
-                                    })),
-                                ]}
+                                options={roles.map((role) => ({
+                                    label: role.name,
+                                    value: role._id,
+                                }))}
+                                disabled={!canEdit}
                             />
 
                             <SelectInput
@@ -237,20 +350,17 @@ export default function User() {
                                 value={form.status}
                                 onChange={handleChange}
                                 options={[
-                                    {
-                                        label: 'Active',
-                                        value: 'active',
-                                    },
-                                    {
-                                        label: 'Inactive',
-                                        value: 'inactive',
-                                    },
+                                    { label: 'Active', value: 'active' },
+                                    { label: 'Inactive', value: 'inactive' },
                                 ]}
+                                disabled={!canEdit}
                             />
                         </div>
 
-                        <div className="">
-                            <label className="mb-3 block text-sm font-medium">Lead Sources</label>
+                        <div>
+                            <label className="mb-3 block text-sm font-medium">
+                                Lead Sources
+                            </label>
 
                             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                                 {[
@@ -268,32 +378,35 @@ export default function User() {
                                     return (
                                         <label
                                             key={source.value}
-                                            className="border-app bg-surface hover-app flex cursor-pointer items-center gap-2 rounded-lg border p-3"
+                                            className={`border-app bg-surface flex items-center gap-2 rounded-lg border p-3 ${canEdit
+                                                    ? 'hover-app cursor-pointer'
+                                                    : 'cursor-not-allowed opacity-70'
+                                                }`}
                                         >
                                             <input
                                                 type="checkbox"
                                                 checked={checked}
+                                                disabled={!canEdit}
                                                 onChange={(e) => {
                                                     setForm((prev) => {
                                                         const currentSources = prev.leadSources || [];
 
-                                                        if (e.target.checked) {
-                                                            return {
-                                                                ...prev,
-                                                                leadSources: [...currentSources, source.value],
-                                                            };
-                                                        }
-
                                                         return {
                                                             ...prev,
-                                                            leadSources: currentSources.filter((item) => item !== source.value),
+                                                            leadSources: e.target.checked
+                                                                ? [...currentSources, source.value]
+                                                                : currentSources.filter(
+                                                                    (item) => item !== source.value
+                                                                ),
                                                         };
                                                     });
                                                 }}
                                                 className="h-4 w-4"
                                             />
 
-                                            <span className="text-sm">{source.label}</span>
+                                            <span className="text-sm">
+                                                {source.label}
+                                            </span>
                                         </label>
                                     );
                                 })}

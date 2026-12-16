@@ -14,7 +14,7 @@ const initialForm = {
     description: '',
 };
 
-export default function Roles({ fetchRoles, roles = [], loading }) {
+export default function Roles({ fetchRoles, roles = [], loading, canAdd, canEdit, }) {
     const menuRef = useRef(null);
 
     const [open, setOpen] = useState(false);
@@ -139,10 +139,11 @@ export default function Roles({ fetchRoles, roles = [], loading }) {
         <div className="mx-auto max-w-7xl space-y-4 px-3 py-4">
             {/* TOP BAR */}
             <div className="flex items-center justify-end gap-2">
-                <button onClick={handleAddRole} className="btn-primary flex h-8 items-center gap-2 rounded-lg px-3 text-sm transition">
-                    <Plus size={16} />
-                    Add Role
-                </button>
+                {canAdd && (
+                    <button onClick={handleAddRole} className="btn-primary flex h-8 items-center gap-2 rounded-lg px-3 text-sm transition">
+                        <Plus size={16} />
+                        Add Role
+                    </button>)}
 
                 <div className="relative">
                     <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
@@ -196,15 +197,14 @@ export default function Roles({ fetchRoles, roles = [], loading }) {
 
                                             <span>View Permissions</span>
                                         </button>
+                                        {canEdit && (
+                                            <button onClick={() => handleEditRole(role)}
+                                                className="hover-app flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm"
+                                            >
+                                                <Pencil size={16} />
 
-                                        <button
-                                            onClick={() => handleEditRole(role)}
-                                            className="hover-app flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm"
-                                        >
-                                            <Pencil size={16} />
-
-                                            <span>Edit Role</span>
-                                        </button>
+                                                <span>Edit Role</span>
+                                            </button>)}
                                     </div>
                                 )}
                             </div>
@@ -244,6 +244,7 @@ export default function Roles({ fetchRoles, roles = [], loading }) {
 
             {/* PERMISSION MODAL */}
             <PermissionModal
+                canEdit={canEdit}
                 role={selectedRole}
                 isOpen={permissionModal}
                 onClose={() => {

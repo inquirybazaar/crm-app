@@ -25,14 +25,14 @@ export const PERMISSION_ACTIONS = [
         key: 'export',
         label: 'Export',
     },
-    {
-        key: 'mass_edit',
-        label: 'Mass Edit',
-    },
-    {
-        key: 'customize',
-        label: 'Customize',
-    },
+    // {
+    //     key: 'mass_edit',
+    //     label: 'Mass Edit',
+    // },
+    // {
+    //     key: 'customize',
+    //     label: 'Customize',
+    // },
 ];
 
 export const PERMISSION_SCOPES = [
@@ -55,22 +55,22 @@ export const PERMISSION_MODULES = [
         key: 'dashboard',
         name: 'Dashboard',
         path: '/dashboard',
-        actions: ['access', 'customize'],
+        actions: ['access',],
     },
 
     {
         key: 'leads',
         name: 'Leads',
         path: '/leads',
-        actions: ['access', 'add', 'edit', 'delete', 'import', 'export', 'mass_edit', 'customize'],
+        actions: ['access', 'add', 'edit', 'delete', 'import', 'export',],
     },
 
-    {
-        key: 'clients',
-        name: 'Clients',
-        path: '/clients',
-        actions: ['access', 'add', 'edit', 'delete', 'import', 'export', 'mass_edit', 'customize'],
-    },
+    // {
+    //     key: 'clients',
+    //     name: 'Clients',
+    //     path: '/clients',
+    //     actions: ['access', 'add', 'edit', 'delete', 'import', 'export',],
+    // },
 
     {
         key: 'profile',
@@ -90,14 +90,14 @@ export const PERMISSION_MODULES = [
         key: 'tasks',
         name: 'Tasks',
         path: '/tasks',
-        actions: ['access', 'add', 'edit', 'delete', 'mass_edit'],
+        actions: ['access', 'add', 'edit', 'delete',],
     },
 
     {
         key: 'reports',
         name: 'Reports',
         path: '/reports',
-        actions: ['access', 'export', 'customize'],
+        actions: ['access', 'export',],
     },
 
     {
@@ -111,7 +111,7 @@ export const PERMISSION_MODULES = [
         key: 'team_management',
         name: 'Team Management',
         path: '/team-management',
-        actions: ['access', 'add', 'edit', 'delete', 'import', 'export', 'mass_edit'],
+        actions: ['access', 'add', 'edit', 'delete', 'import', 'export',],
     },
 
     {
@@ -125,7 +125,7 @@ export const PERMISSION_MODULES = [
         key: 'settings',
         name: 'Settings',
         path: '/settings',
-        actions: ['access', 'edit', 'customize'],
+        actions: ['access',],
     },
 ];
 

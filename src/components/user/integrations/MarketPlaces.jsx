@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-export default function MarketPlaces() {
+export default function MarketPlaces({ canAdd, canEdit, canDelete }) {
     const marketplaces = [
         {
             name: 'IndiaMART',
@@ -63,7 +63,13 @@ export default function MarketPlaces() {
 
                         <p className="text-muted mt-4 min-h-[40px] text-xs leading-5">{marketplace.description}</p>
 
-                        <button className="mt-5 h-9 w-full rounded-lg bg-blue-600 text-xs font-medium text-white transition-colors hover:bg-blue-700">
+                        <button
+                            disabled={!canAdd}
+                            className={`mt-5 h-9 w-full rounded-lg text-xs font-medium text-white transition-colors ${!canAdd
+                                    ? 'bg-blue-300 cursor-not-allowed opacity-60'
+                                    : 'bg-blue-600 hover:bg-blue-700 cursor-pointer'
+                                }`}
+                        >
                             Connect
                         </button>
                     </div>

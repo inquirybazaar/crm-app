@@ -24,7 +24,7 @@ const SCOPES = [
     },
 ];
 
-export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
+export default function PermissionModal({ role, isOpen, onClose, fetchRoles, canEdit }) {
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [permissions, setPermissions] = useState({});
@@ -242,7 +242,7 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
                 <div className="border-app overflow-hidden rounded-xl border">
                     {/* HEADER */}
                     <div className="overflow-x-auto">
-                        <div className="border-app bg-app grid min-w-[950px] grid-cols-[minmax(180px,1fr)_repeat(8,70px)_100px] items-center border-b px-4 py-3 text-xs font-medium opacity-70">
+                        <div className="border-app bg-app grid min-w-[950px] grid-cols-[minmax(180px,1fr)_repeat(6,70px)_100px] items-center border-b px-4 py-3 text-xs font-medium opacity-70">
                             <div>Module</div>
 
                             {PERMISSION_ACTIONS.map((action) => (
@@ -264,7 +264,7 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
                                 return (
                                     <div
                                         key={module.key}
-                                        className="border-app grid grid-cols-[minmax(180px,1fr)_repeat(8,70px)_100px] items-center border-b px-4 py-3 last:border-0"
+                                        className="border-app grid grid-cols-[minmax(180px,1fr)_repeat(6,70px)_100px] items-center border-b px-4 py-3 last:border-0"
                                     >
                                         {/* MODULE */}
                                         <div className="text-sm font-medium">
@@ -331,7 +331,7 @@ export default function PermissionModal({ role, isOpen, onClose, fetchRoles }) {
                             Close
                         </button>
 
-                        {!isSystemRole && (
+                        {canEdit && !isSystemRole && (
                             <button
                                 onClick={() => setEditing(true)}
                                 className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2 text-xs"

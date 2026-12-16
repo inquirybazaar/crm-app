@@ -29,10 +29,10 @@ export default function Edit() {
 
     const user = useSelector((state) => state.userAuth.user);
     const router = useRouter();
-
     const canAccessLeads = hasPermission(user?.roleId, 'leads', 'access');
     const canEditLead = hasPermission(user?.roleId, 'leads', 'edit');
     const canAccessTasks = hasPermission(user?.roleId, 'tasks', 'access');
+    const canAccessCall = hasPermission(user?.roleId, 'call_logs', 'access');
 
     const handleSave = () => {
         if (!canEditLead) {
@@ -75,7 +75,7 @@ export default function Edit() {
 
     return (
         <div className="bg-surface min-h-screen">
-            <EditHeader lead={lead} loading={loading} onEdit={handleSave} active={active} setActive={setActive} canEdit={canEditLead} canAccessTasks={canAccessTasks} />
+            <EditHeader lead={lead} loading={loading} onEdit={handleSave} active={active} setActive={setActive} canEdit={canEditLead} canAccessTasks={canAccessTasks} canAccessCall={canAccessCall}/>
 
             {active === 'Insight' && <InsightTab lead={lead} onSchedule={() => setActive('meeting')} />}
 
@@ -103,7 +103,7 @@ export default function Edit() {
                 </Wrap>
             )}
 
-            {active === 'calls' && (
+            {active === 'calls' && canAccessCall && (
                 <Wrap>
                     <Call leadId={id} />
                 </Wrap>

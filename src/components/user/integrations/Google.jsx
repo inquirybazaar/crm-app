@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
-export default function Google() {
+export default function Google({ canAdd, canEdit, canDelete }) {
     const [loading, setLoading] = useState(false);
     const [accountsLoading, setAccountsLoading] = useState(false);
     const [accounts, setAccounts] = useState([]);
@@ -112,7 +112,7 @@ export default function Google() {
                     </p>
 
                     {/* Connect Button */}
-                    {!connected && (
+                    {!connected && canAdd && (
                         <button
                             onClick={handleConnect}
                             disabled={loading}

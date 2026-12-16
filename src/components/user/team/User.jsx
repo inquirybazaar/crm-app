@@ -7,6 +7,7 @@ import Modal from '../ui/Modal';
 import Input from '../ui/Input';
 import SelectInput from '../ui/SelectInput';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 
 const columns = [
     { key: 'name', label: 'Name', sortable: true },
@@ -37,6 +38,9 @@ export default function Users({
     open,
     setForm,
     roles,
+    canAdd,
+    canEdit,
+    canDelete
 }) {
     const router = useRouter();
     const handleChange = ({ target: { name, value } }) => {
@@ -46,13 +50,23 @@ export default function Users({
         }));
     };
 
+    const handleTaskAction = (user) => {
+        if (!canEdit) {
+            toast.error('You do not have permission to edit user.');
+            return;
+        }
+
+        router.push(`/team-management/user/${user._id}`);
+    };
+
     return (
         <div className="mx-auto max-w-7xl space-y-4 px-3 py-4">
             <div className="flex items-center justify-end gap-2">
-                <button onClick={() => setOpen(true)} className="btn-primary flex h-8 items-center gap-2 rounded-lg px-3 text-sm transition">
-                    <Plus size={16} />
-                    Add User
-                </button>
+                {canAdd && (
+                    <button onClick={() => setOpen(true)} className="btn-primary flex h-8 items-center gap-2 rounded-lg px-3 text-sm transition">
+                        <Plus size={16} />
+                        Add User
+                    </button>)}
 
                 <div className="relative">
                     <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
@@ -75,9 +89,7 @@ export default function Users({
                 total={total}
                 rowsPerPage={rowsPerPage}
                 setRowsPerPage={setRowsPerPage}
-                onAction={(user) => {
-                    router.push(`/team-management/user/${user._id}`);
-                }}
+                onAction={(user) => { handleTaskAction(user); }}
             />
 
             <Modal isOpen={open} onClose={() => setOpen(false)} size="md">
