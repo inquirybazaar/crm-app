@@ -20,7 +20,7 @@ export async function POST(request) {
             );
         }
 
-        if (!hasPermission(user.roleId, 'call_logs', 'add')) {
+        if (!hasPermission(user.roleId, 'call_logs', 'access')) {
             return NextResponse.json(
                 { success: false, message: 'You do not have permission to log calls.' },
                 { status: 403 }

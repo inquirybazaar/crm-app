@@ -72,7 +72,7 @@ export default function Dashboard() {
             const res = await axios.get('/api/user/dashboard/analytics', {
                 withCredentials: true,
             });
-
+            console.log(res.data?.data)
             if (res.data?.success) {
                 setAnalytics(res.data.data || null);
             }
