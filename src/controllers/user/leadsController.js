@@ -282,19 +282,49 @@ export const updateLeadService = async (user, leadId, body) => {
     }
 
     // Assigned User
-    const oldAssigned = previousAssignedTo || '';
-    const newAssigned = body.assignedTo || '';
-    if (oldAssigned !== newAssigned) {
-        lead.assignedTo = newAssigned || null;
-        lead.assignedAt = newAssigned ? new Date() : null;
-        changedFields.push('assignedTo');
+    // ============================================================
+    // ASSIGNED USER
+    // ============================================================
 
-        lead.activities.push({
-            type: 'assigned',
-            title: 'Lead Assigned',
-            description: 'Lead reassigned.',
-            createdBy: user._id,
-        });
+    if (Object.prototype.hasOwnProperty.call(body, 'assignedTo')) {
+        const oldAssigned = lead.assignedTo?.toString() || '';
+
+        const newAssigned =
+            typeof body.assignedTo === 'object' && body.assignedTo !== null
+                ? String(body.assignedTo._id || '')
+                : String(body.assignedTo || '');
+
+        // Validate assigned user belongs to the same company
+        if (newAssigned) {
+            if (!mongoose.Types.ObjectId.isValid(newAssigned)) {
+                throw new Error('Invalid assigned employee.');
+            }
+
+            const assignedUser = await User.findOne({
+                _id: newAssigned,
+                companyId: user.companyId,
+            }).select('_id');
+
+            if (!assignedUser) {
+                throw new Error('Assigned employee not found in your company.');
+            }
+        }
+
+        if (oldAssigned !== newAssigned) {
+            lead.assignedTo = newAssigned || null;
+            lead.assignedAt = newAssigned ? new Date() : null;
+
+            changedFields.push('assignedTo');
+
+            lead.activities.push({
+                type: 'assigned',
+                title: 'Lead Assigned',
+                description: newAssigned
+                    ? 'Lead reassigned.'
+                    : 'Lead assignment removed.',
+                createdBy: user._id,
+            });
+        }
     }
 
     // Stage
@@ -387,7 +417,14 @@ export const updateLeadService = async (user, leadId, body) => {
     }
 
     return await Lead.findById(lead._id)
-        .populate('assignedTo', 'name email phone role')
+        .populate({
+            path: 'assignedTo',
+            select: 'name email phone roleId',
+            populate: {
+                path: 'roleId',
+                select: 'name',
+            },
+        })
         .populate('activities.createdBy', 'name email')
         .populate('stageHistory.updatedBy', 'name email');
 };

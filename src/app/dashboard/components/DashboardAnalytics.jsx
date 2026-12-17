@@ -137,7 +137,7 @@ export default function DashboardAnalytics({ analytics, loading }) {
     const recentLeads = analytics.recentLeads || [];
 
     const recentTasks = analytics.recentTasks || [];
-
+    const employeePerformance = analytics.employeePerformance || [];
     const pipeline = leads.pipeline || {};
 
     const sources = leads.sources || {};
@@ -161,6 +161,135 @@ export default function DashboardAnalytics({ analytics, loading }) {
             {/* ==================================================
                 LEAD PIPELINE + TASK DETAILS
             ================================================== */}
+
+            {/* ==================================================
+    EMPLOYEE PERFORMANCE
+================================================== */}
+
+            {analytics.isAdmin && (
+                <section className="bg-app border-app overflow-hidden rounded-2xl border">
+                    <div className="border-app flex items-center justify-between border-b p-4 sm:p-6">
+                        <div>
+                            <h3 className="text-sm font-semibold sm:text-base">
+                                Employee Performance
+                            </h3>
+
+                            <p className="mt-1 text-[11px] opacity-60 sm:text-xs">
+                                Team activity and performance overview
+                            </p>
+                        </div>
+
+                        <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-500">
+                            {employeePerformance.length} Employees
+                        </span>
+                    </div>
+
+                    {employeePerformance.length === 0 ? (
+                        <EmptyState
+                            label="No employees found"
+                            hint="Employee performance will appear here."
+                        />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[850px] text-left text-xs">
+                                <thead className="bg-surface">
+                                    <tr>
+                                        <th className="px-5 py-4 font-semibold">Employee</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Leads</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Won</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Lost</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Total Deal Value</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Won Value</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Pending Tasks</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Completed Tasks</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Calls</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Mettings</th>
+                                        <th className="px-4 py-4 text-center font-semibold">Status</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    {employeePerformance.map((employee) => (
+                                        <tr
+                                            key={employee._id}
+                                            className="border-app border-t transition hover:bg-surface"
+                                        >
+                                            <td className="px-5 py-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-xs font-bold text-blue-500">
+                                                        {(employee.name || 'U')
+                                                            .split(' ')
+                                                            .map((word) => word[0])
+                                                            .slice(0, 2)
+                                                            .join('')
+                                                            .toUpperCase()}
+                                                    </div>
+
+                                                    <div className="min-w-0">
+                                                        <p className="font-semibold">{employee.name || '-'}</p>
+                                                        <p className="mt-0.5 text-[10px] opacity-50">
+                                                            {employee.email || '-'}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center font-semibold">
+                                                {employee.totalLeads || 0}
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center font-semibold text-green-500">
+                                                {employee.wonLeads || 0}
+                                            </td>
+
+
+
+                                            <td className="px-4 py-4 text-center font-semibold">
+                                                {formatCurrency(employee.totalDealValue)}
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center font-semibold text-green-500">
+                                                {formatCurrency(employee.wonDealValue)}
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center font-semibold text-red-500">
+                                                {formatCurrency(employee.lostDealValue)}
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center">
+                                                {employee.pendingTasks || 0}
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center font-semibold text-green-500">
+                                                {employee.completedTasks || 0}
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center">
+                                                {employee.totalCalls || 0}
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center">
+                                                {employee.totalMeetings || 0}
+                                            </td>
+
+                                            <td className="px-4 py-4 text-center">
+                                                <span
+                                                    className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${employee.status === 'active'
+                                                        ? 'bg-green-500/10 text-green-500'
+                                                        : 'bg-red-500/10 text-red-500'
+                                                        }`}
+                                                >
+                                                    {formatLabel(employee.status)}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
+            )}
 
             <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {/* ==================================================
@@ -197,9 +326,8 @@ export default function DashboardAnalytics({ analytics, loading }) {
                                 <div key={stage} className="space-y-1.5">
                                     <div className="flex items-center justify-between">
                                         <span
-                                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                                                STAGE_STYLES[stage] || 'bg-gray-500/10 text-gray-600'
-                                            }`}
+                                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_STYLES[stage] || 'bg-gray-500/10 text-gray-600'
+                                                }`}
                                         >
                                             {formatLabel(stage)}
                                         </span>
@@ -570,9 +698,8 @@ function RecentLeads({ leads }) {
                             <div className="flex shrink-0 flex-col items-end gap-1">
                                 {lead.stage && (
                                     <span
-                                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                                            STAGE_STYLES[lead.stage] || 'bg-gray-500/10 text-gray-600'
-                                        }`}
+                                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_STYLES[lead.stage] || 'bg-gray-500/10 text-gray-600'
+                                            }`}
                                     >
                                         {formatLabel(lead.stage)}
                                     </span>
@@ -639,9 +766,8 @@ function RecentTasks({ tasks }) {
                             <div className="flex shrink-0 flex-col items-end gap-1">
                                 {task.status && (
                                     <span
-                                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                                            STATUS_STYLES[task.status] || 'bg-gray-500/10 text-gray-600'
-                                        }`}
+                                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STATUS_STYLES[task.status] || 'bg-gray-500/10 text-gray-600'
+                                            }`}
                                     >
                                         {formatLabel(task.status)}
                                     </span>

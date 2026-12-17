@@ -9,7 +9,8 @@ import Role from '@/models/role.model';
 import Lead from '@/models/leads.model';
 import LeadTask from '@/models/task.model';
 import Call from '@/models/call.model';
-
+import User from '@/models/user.model';
+import Meeting from '@/models/meeting.model';
 export async function GET(request) {
     try {
         await connectDB();
@@ -74,37 +75,37 @@ export async function GET(request) {
 
         const leadFilter = isAdmin
             ? {
-                  companyId,
-              }
+                companyId,
+            }
             : {
-                  companyId,
-                  assignedTo: userId,
-              };
+                companyId,
+                assignedTo: userId,
+            };
 
         const taskFilter = isAdmin
             ? {
-                  companyId,
-              }
+                companyId,
+            }
             : {
-                  companyId,
-                  $or: [
-                      {
-                          createdBy: userId,
-                      },
-                      {
-                          assignedTo: userId,
-                      },
-                  ],
-              };
+                companyId,
+                $or: [
+                    {
+                        createdBy: userId,
+                    },
+                    {
+                        assignedTo: userId,
+                    },
+                ],
+            };
 
         const callFilter = isAdmin
             ? {
-                  companyId,
-              }
+                companyId,
+            }
             : {
-                  companyId,
-                  callerId: userId,
-              };
+                companyId,
+                callerId: userId,
+            };
 
         // ============================================================
         // DATE RANGES
@@ -466,6 +467,161 @@ export async function GET(request) {
         ]);
 
         // ============================================================
+        // EMPLOYEE PERFORMANCE (ADMIN ONLY)
+        // ============================================================
+
+        let employeePerformance = [];
+
+        if (isAdmin) {
+            const [employees, employeeLeads, employeeTasks, employeeCalls] = await Promise.all([
+                User.find({ companyId })
+                    .select('name email status')
+                    .sort({ name: 1 })
+                    .lean(),
+
+                Lead.aggregate([
+                    { $match: { companyId } },
+                    {
+                        $group: {
+                            _id: '$assignedTo',
+
+                            totalLeads: { $sum: 1 },
+
+                            wonLeads: {
+                                $sum: {
+                                    $cond: [{ $eq: ['$stage', 'won'] }, 1, 0],
+                                },
+                            },
+
+                            lostLeads: {
+                                $sum: {
+                                    $cond: [{ $eq: ['$stage', 'lost'] }, 1, 0],
+                                },
+                            },
+
+                            totalDealValue: {
+                                $sum: { $ifNull: ['$dealValue', 0] },
+                            },
+
+                            wonDealValue: {
+                                $sum: {
+                                    $cond: [
+                                        { $eq: ['$stage', 'won'] },
+                                        { $ifNull: ['$dealValue', 0] },
+                                        0,
+                                    ],
+                                },
+                            },
+
+                            lostDealValue: {
+                                $sum: {
+                                    $cond: [
+                                        { $eq: ['$stage', 'lost'] },
+                                        { $ifNull: ['$dealValue', 0] },
+                                        0,
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                ]),
+
+                LeadTask.aggregate([
+                    { $match: { companyId } },
+                    {
+                        $group: {
+                            _id: '$assignedTo',
+                            pendingTasks: {
+                                $sum: {
+                                    $cond: [{ $eq: ['$status', 'pending'] }, 1, 0],
+                                },
+                            },
+                            completedTasks: {
+                                $sum: {
+                                    $cond: [{ $eq: ['$status', 'completed'] }, 1, 0],
+                                },
+                            },
+                        },
+                    },
+                ]),
+
+                Call.aggregate([
+                    { $match: { companyId } },
+                    {
+                        $group: {
+                            _id: '$callerId',
+                            totalCalls: { $sum: 1 },
+                        },
+                    },
+                ]),
+            ]);
+
+            const employeeMeetings = await Meeting.aggregate([
+                { $match: { companyId } },
+                {
+                    $group: {
+                        _id: '$assignedTo',
+                        totalMeetings: { $sum: 1 },
+                    },
+                },
+            ]);
+
+            const leadMap = new Map(
+                employeeLeads
+                    .filter((item) => item._id)
+                    .map((item) => [String(item._id), item])
+            );
+
+            const taskMap = new Map(
+                employeeTasks
+                    .filter((item) => item._id)
+                    .map((item) => [String(item._id), item])
+            );
+
+            const callMap = new Map(
+                employeeCalls
+                    .filter((item) => item._id)
+                    .map((item) => [String(item._id), item])
+            );
+
+            const meetingMap = new Map(
+                employeeMeetings.map((item) => [
+                    String(item._id),
+                    item.totalMeetings,
+                ])
+            );
+
+            employeePerformance = employees.map((employee) => {
+                const id = String(employee._id);
+
+                const leadData = leadMap.get(id) || {};
+                const taskData = taskMap.get(id) || {};
+                const callData = callMap.get(id) || {};
+
+
+                return {
+                    _id: employee._id,
+                    name: employee.name,
+                    email: employee.email,
+                    status: employee.status,
+
+                    totalLeads: leadData.totalLeads || 0,
+                    wonLeads: leadData.wonLeads || 0,
+                    lostLeads: leadData.lostLeads || 0,
+                    totalMeetings: meetingMap.get(String(employee._id)) || 0,
+                    totalDealValue: leadData.totalDealValue || 0,
+                    wonDealValue: leadData.wonDealValue || 0,
+                    lostDealValue: leadData.lostDealValue || 0,
+
+                    pendingTasks: taskData.pendingTasks || 0,
+                    completedTasks: taskData.completedTasks || 0,
+                    totalCalls: callData.totalCalls || 0,
+                };
+
+            });
+        }
+
+        // ============================================================
         // TASK SUMMARY
         // ============================================================
 
@@ -699,7 +855,7 @@ export async function GET(request) {
                 // ====================================================
 
                 isAdmin,
-
+                employeePerformance,
                 // ====================================================
                 // TASK ANALYTICS
                 // ====================================================

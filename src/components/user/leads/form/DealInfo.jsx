@@ -39,15 +39,13 @@ export default function DealInfo({ form, handleChange, users = [], usersLoading 
                 <SelectInput
                     label="Assigned To"
                     name="assignedTo"
-                    value={form.assignedTo}
+                    value={form.assignedTo || ''}
                     onChange={handleChange}
                     disabled={usersLoading}
-                    options={[
-                        ...users.map((user) => ({
-                            label: `${user.name} (${user.roleId?.name})`,
-                            value: user._id,
-                        })),
-                    ]}
+                    options={users.map((user) => ({
+                        label: `${user.name} (${user.roleId?.name || 'Employee'})`,
+                        value: user._id,
+                    }))}
                 />
 
                 {/* STAGE */}

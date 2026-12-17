@@ -65,6 +65,10 @@ export default function BasicInfo({ form, handleChange }) {
                     onChange={handleChange}
                     options={[
                         {
+                            label: 'Manual',
+                            value: 'manual',
+                        },
+                        {
                             label: 'Website',
                             value: 'website',
                         },
@@ -79,6 +83,18 @@ export default function BasicInfo({ form, handleChange }) {
                         {
                             label: 'WhatsApp',
                             value: 'whatsapp',
+                        },
+                        {
+                            label: 'Indiamart',
+                            value: 'indiamart',
+                        },
+                        {
+                            label: 'Tradeindia',
+                            value: 'tradeindia',
+                        },
+                        {
+                            label: 'Other',
+                            value: 'other',
                         },
                     ]}
                 />

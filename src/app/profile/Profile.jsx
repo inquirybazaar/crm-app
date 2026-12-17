@@ -3,37 +3,34 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mail, Phone, Shield, UserCheck, Pencil, Lock } from 'lucide-react';
+import {
+    Mail,
+    Phone,
+    Shield,
+    Pencil,
+    Lock,
+    Building2,
+    UserRound,
+    CalendarDays,
+    Target,
+} from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getMe } from '@/redux/user/userAuthSlice';
 import toast from 'react-hot-toast';
 import axios from 'axios';
-
+import { hasPermission } from '@/utils/permissions';
 import EditProfileModal from './components/EditProfileModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 
 export default function Profile() {
     const dispatch = useDispatch();
-
     const user = useSelector((state) => state.userAuth.user);
-
-    // --------------------------------------------------
-    // Modal States
-    // --------------------------------------------------
-
+    const canAccess = hasPermission(user?.roleId, 'profile', 'access');
+    const canEdit = hasPermission(user?.roleId, 'profile', 'edit');
     const [showEdit, setShowEdit] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-
-    // --------------------------------------------------
-    // Loading States
-    // --------------------------------------------------
-
     const [saving, setSaving] = useState(false);
     const [changingPassword, setChangingPassword] = useState(false);
-
-    // --------------------------------------------------
-    // Profile Form
-    // --------------------------------------------------
 
     const [formData, setFormData] = useState({
         name: user?.name || '',
@@ -41,19 +38,11 @@ export default function Profile() {
         phone: user?.phone || '',
     });
 
-    // --------------------------------------------------
-    // Password Form
-    // --------------------------------------------------
-
     const [passwordData, setPasswordData] = useState({
         currentPassword: '',
         newPassword: '',
         confirmPassword: '',
     });
-
-    // --------------------------------------------------
-    // Open Edit Profile
-    // --------------------------------------------------
 
     const handleOpenEdit = () => {
         setFormData({
@@ -64,10 +53,6 @@ export default function Profile() {
 
         setShowEdit(true);
     };
-
-    // --------------------------------------------------
-    // Close Edit Profile
-    // --------------------------------------------------
 
     const handleCloseEdit = () => {
         if (saving) return;
@@ -81,10 +66,6 @@ export default function Profile() {
         });
     };
 
-    // --------------------------------------------------
-    // Profile Input Change
-    // --------------------------------------------------
-
     const handleInputChange = (e) => {
         const { name, value } = e.target;
 
@@ -93,10 +74,6 @@ export default function Profile() {
             [name]: value,
         }));
     };
-
-    // --------------------------------------------------
-    // Profile Submit
-    // --------------------------------------------------
 
     const handleProfileSubmit = async (e) => {
         e.preventDefault();
@@ -186,10 +163,6 @@ export default function Profile() {
         }
     };
 
-    // --------------------------------------------------
-    // Open Change Password
-    // --------------------------------------------------
-
     const handleOpenPassword = () => {
         setPasswordData({
             currentPassword: '',
@@ -199,10 +172,6 @@ export default function Profile() {
 
         setShowPassword(true);
     };
-
-    // --------------------------------------------------
-    // Close Change Password
-    // --------------------------------------------------
 
     const handleClosePassword = () => {
         if (changingPassword) return;
@@ -216,10 +185,6 @@ export default function Profile() {
         });
     };
 
-    // --------------------------------------------------
-    // Password Input Change
-    // --------------------------------------------------
-
     const handlePasswordChange = (e) => {
         const { name, value } = e.target;
 
@@ -228,10 +193,6 @@ export default function Profile() {
             [name]: value,
         }));
     };
-
-    // --------------------------------------------------
-    // Change Password Submit
-    // --------------------------------------------------
 
     const handlePasswordSubmit = async (e) => {
         e.preventDefault();
@@ -308,12 +269,22 @@ export default function Profile() {
         }
     };
 
+    if (!canAccess) {
+        return (
+            <div className="bg-surface text-app flex min-h-screen items-center justify-center p-6">
+                <div className="text-center">
+                    <Lock size={36} className="mx-auto mb-3 opacity-50" />
+                    <h2 className="text-lg font-semibold">Access Denied</h2>
+                    <p className="mt-1 text-sm opacity-70">
+                        You don't have permission to access your profile.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="bg-surface text-app min-h-screen p-4 sm:p-6">
-            {/* --------------------------------------------------
-          Header
-      -------------------------------------------------- */}
-
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-lg font-bold">My Profile</h1>
@@ -323,14 +294,16 @@ export default function Profile() {
 
                 <div className="flex flex-col gap-3 sm:flex-row">
                     {/* Edit Profile */}
-                    <button
-                        type="button"
-                        onClick={handleOpenEdit}
-                        className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm text-white transition hover:bg-blue-700"
-                    >
-                        <Pencil size={16} />
-                        Edit Profile
-                    </button>
+                    {canEdit && (
+                        <button
+                            type="button"
+                            onClick={handleOpenEdit}
+                            className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm text-white transition hover:bg-blue-700"
+                        >
+                            <Pencil size={16} />
+                            Edit Profile
+                        </button>
+                    )}
 
                     {/* Change Password */}
                     <button
@@ -344,16 +317,11 @@ export default function Profile() {
                 </div>
             </div>
 
-            {/* --------------------------------------------------
-          Profile Card
-      -------------------------------------------------- */}
-
+            {/* Profile Card */}
             <div className="border-app bg-app rounded-2xl border p-5 sm:p-8">
                 <div className="flex flex-col items-center gap-8 md:flex-row md:items-start">
-                    {/* --------------------------------------------------
-              Profile Image
-          -------------------------------------------------- */}
 
+                    {/* Profile Image */}
                     <div className="flex flex-col items-center">
                         <img
                             src={
@@ -365,68 +333,94 @@ export default function Profile() {
                             className="border-app h-30 w-30 rounded-full border-4 object-cover"
                         />
 
-                        <h2 className="mt-2 text-xl font-semibold">{user?.name || '-'}</h2>
+                        <h2 className="mt-2 text-xl font-semibold">
+                            {user?.name || '-'}
+                        </h2>
 
-                        <span className="mt-1 rounded-full bg-blue-500/10 px-4 py-1 text-xs text-blue-500">Company xyz</span>
+                        <span className="mt-1 rounded-full bg-blue-500/10 px-4 py-1 text-xs text-blue-500">
+                            {user?.status === 'active' ? 'Active Account' : 'Inactive Account'}
+                        </span>
                     </div>
 
-                    {/* --------------------------------------------------
-              User Details
-          -------------------------------------------------- */}
-
+                    {/* User Details */}
                     <div className="w-full flex-1">
-                        <div className="grid grid-cols-1 gap-6 text-xs md:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-5 text-xs sm:grid-cols-2">
                             {/* Email */}
                             <div className="border-app bg-surface rounded-xl border p-5">
                                 <div className="mb-2 flex items-center gap-3">
                                     <Mail size={20} className="text-blue-500" />
-
                                     <span className="font-medium">Email</span>
                                 </div>
-
-                                <p className="break-all opacity-70">{user?.email || '-'}</p>
+                                <p className="break-all opacity-70">
+                                    {user?.email || '-'}
+                                </p>
                             </div>
 
                             {/* Phone */}
                             <div className="border-app bg-surface rounded-xl border p-5">
                                 <div className="mb-2 flex items-center gap-3">
                                     <Phone size={20} className="text-green-500" />
-
                                     <span className="font-medium">Phone</span>
                                 </div>
-
-                                <p className="opacity-70">{user?.phone || '-'}</p>
+                                <p className="opacity-70">
+                                    {user?.phone || '-'}
+                                </p>
                             </div>
 
                             {/* Role */}
                             <div className="border-app bg-surface rounded-xl border p-5">
                                 <div className="mb-2 flex items-center gap-3">
                                     <Shield size={20} className="text-purple-500" />
-
                                     <span className="font-medium">Role</span>
                                 </div>
-
-                                <p className="capitalize opacity-70">{user?.roleId?.name || '-'}</p>
+                                <p className="capitalize opacity-70">
+                                    {user?.roleId?.name || '-'}
+                                </p>
                             </div>
 
-                            {/* Reporting To */}
+                            {/* Account Created */}
                             <div className="border-app bg-surface rounded-xl border p-5">
                                 <div className="mb-2 flex items-center gap-3">
-                                    <UserCheck size={20} className="text-orange-500" />
+                                    <CalendarDays size={20} className="text-pink-500" />
+                                    <span className="font-medium">Joined On</span>
+                                </div>
+                                <p className="opacity-70">
+                                    {user?.createdAt
+                                        ? new Date(user.createdAt).toLocaleDateString('en-IN', {
+                                            day: '2-digit',
+                                            month: 'short',
+                                            year: 'numeric',
+                                        })
+                                        : '-'}
+                                </p>
+                            </div>
 
-                                    <span className="font-medium">Reporting To</span>
+                            {/* Lead Sources */}
+                            <div className="border-app bg-surface rounded-xl border p-5 sm:col-span-2">
+                                <div className="mb-3 flex items-center gap-3">
+                                    <Target size={20} className="text-cyan-500" />
+                                    <span className="font-medium">Assigned Lead Sources</span>
                                 </div>
 
-                                <p className="opacity-70">-</p>
+                                <div className="flex flex-wrap gap-2">
+                                    {user?.leadSources?.length > 0 ? (
+                                        user.leadSources.map((source) => (
+                                            <span
+                                                key={source}
+                                                className="rounded-full bg-blue-500/10 px-3 py-1.5 text-xs capitalize text-blue-500"
+                                            >
+                                                {source.replace(/-/g, ' ')}
+                                            </span>
+                                        ))
+                                    ) : (
+                                        <p className="opacity-60">No lead sources assigned</p>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-
-            {/* --------------------------------------------------
-          Edit Profile Modal
-      -------------------------------------------------- */}
 
             <EditProfileModal
                 isOpen={showEdit}
@@ -436,10 +430,6 @@ export default function Profile() {
                 onSubmit={handleProfileSubmit}
                 saving={saving}
             />
-
-            {/* --------------------------------------------------
-          Change Password Modal
-      -------------------------------------------------- */}
 
             <ChangePasswordModal
                 isOpen={showPassword}

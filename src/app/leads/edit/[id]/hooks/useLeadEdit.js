@@ -44,7 +44,21 @@ export default function useLeadEdit() {
         try {
             setUsersLoading(true);
             const res = await axios.get('/api/user?limit=100', { withCredentials: true });
-            setUsers(res.data?.data || []);
+            const fetchedUsers = res.data?.data || [];
+
+            setUsers((prev) => {
+                const merged = [...fetchedUsers];
+
+                prev.forEach((user) => {
+                    const exists = merged.some(
+                        (item) => String(item._id) === String(user._id)
+                    );
+
+                    if (!exists) merged.push(user);
+                });
+
+                return merged;
+            });
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to load users.');
         } finally {
@@ -68,7 +82,7 @@ export default function useLeadEdit() {
                 source: data.source || '',
                 companyName: data.companyName || '',
                 gstNumber: data.gstNumber || '',
-                assignedTo: data.assignedTo?._id || '',
+                assignedTo: data.assignedTo?._id || data.assignedTo || '',
                 stage: data.stage || 'new',
                 priceRange: data.priceRange ?? '',          // ✅ preserves 0
                 dealValue: data.dealValue ?? '',            // ✅ preserves 0
@@ -78,6 +92,17 @@ export default function useLeadEdit() {
                 product: data.product || '',
                 message: data.message || '',
             });
+            // Keep the currently assigned employee available in the dropdown,
+            // even if the users API does not include them in its first 100 results.
+            if (data.assignedTo && typeof data.assignedTo === 'object' && data.assignedTo._id) {
+                setUsers((prev) => {
+                    const exists = prev.some(
+                        (user) => String(user._id) === String(data.assignedTo._id)
+                    );
+
+                    return exists ? prev : [...prev, data.assignedTo];
+                });
+            }
             setActive('Insight');
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to load lead');
@@ -105,7 +130,7 @@ export default function useLeadEdit() {
 
                 switch (key) {
                     case 'assignedTo':
-                        original = lead?.assignedTo?._id || '';
+                        original = lead?.assignedTo?._id || lead?.assignedTo || '';
                         break;
                     case 'priceRange':
                         original = lead?.priceRange ?? '';
