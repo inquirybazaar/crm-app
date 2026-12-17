@@ -222,18 +222,22 @@ export const getAllTasksService = async (user, query = {}) => {
     if (search?.trim()) {
         const taskSearch = search.trim();
 
-        filter.$or = [
+        // Find employees matching the search
+        const matchingUsers = await User.find({
+            companyId: user.companyId,
+            name: { $regex: taskSearch, $options: 'i' },
+        }).distinct('_id');
+
+        filter.$and = [
             {
-                title: {
-                    $regex: taskSearch,
-                    $options: 'i',
-                },
-            },
-            {
-                description: {
-                    $regex: taskSearch,
-                    $options: 'i',
-                },
+                $or: [
+                    { title: { $regex: taskSearch, $options: 'i' } },
+                    { status: { $regex: taskSearch, $options: 'i' } },
+                    { priority: { $regex: taskSearch, $options: 'i' } },
+                    { description: { $regex: taskSearch, $options: 'i' } },
+                    { assignedTo: { $in: matchingUsers } },
+                    { createdBy: { $in: matchingUsers } },
+                ],
             },
         ];
     }
