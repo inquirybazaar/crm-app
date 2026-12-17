@@ -225,4 +225,4 @@ LeadSchema.index(
     }
 );
 
-export default mongoose.models.Lead || mongoose.model('Lead', LeadSchema);11111
+export default mongoose.models.Lead || mongoose.model('Lead', LeadSchema);

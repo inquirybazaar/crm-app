@@ -6,6 +6,8 @@ import '@/models/index.js';
 import { connectDB } from '@/config/db.js';
 import Lead from '@/models/leads.model.js';
 import { getCurrentUser } from '@/utils/auth.js';
+import Role from '@/models/role.model.js';
+import { hasPermission } from '@/utils/permissions.js';
 
 export async function GET(request) {
     try {
@@ -34,6 +36,15 @@ export async function GET(request) {
                 {
                     status: 400,
                 }
+            );
+        }
+
+        const role = await Role.findById(user.roleId);
+
+        if (!role || !hasPermission(role, 'leads', 'export')) {
+            return NextResponse.json(
+                { message: "You don't have permission to export leads." },
+                { status: 403 }
             );
         }
 

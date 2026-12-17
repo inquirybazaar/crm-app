@@ -230,9 +230,48 @@ export default function Leads() {
         setShowImportModal(true);
     };
 
-    const handleExport = () => {
+    const handleExport = async () => {
         setMenuOpen(false);
-        console.log('Export leads');
+
+        const toastId = toast.loading('Exporting leads...');
+
+        try {
+            const res = await axios.get('/api/user/lead/export', {
+                withCredentials: true,
+                responseType: 'blob',
+            });
+
+            const blob = new Blob([res.data], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            });
+
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+
+            link.href = url;
+            link.download = `leads-${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            window.URL.revokeObjectURL(url);
+
+            toast.success('Leads exported successfully.', { id: toastId });
+        } catch (error) {
+            let message = 'Failed to export leads';
+
+            if (error.response?.data instanceof Blob) {
+                try {
+                    const errorData = JSON.parse(await error.response.data.text());
+                    message = errorData.message || message;
+                } catch { }
+            } else {
+                message = error.response?.data?.message || message;
+            }
+
+            toast.error(message, { id: toastId });
+        }
     };
 
     if (!user) {
@@ -342,7 +381,6 @@ export default function Leads() {
 
                                     {menuOpen && (
                                         <div className="border-app bg-app absolute top-12 right-0 z-50 w-44 overflow-hidden rounded-xl border shadow-lg">
-
                                             {canExportLeads && (
                                                 <button
                                                     type="button"
@@ -364,7 +402,6 @@ export default function Leads() {
                                                     <span>Import Leads</span>
                                                 </button>
                                             )}
-
                                         </div>
                                     )}
                                 </div>

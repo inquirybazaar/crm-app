@@ -147,11 +147,21 @@ export const getAllLeadsService = async (user, query) => {
 
     // SEARCH
     if (search) {
+        const matchingUsers = await User.find({
+            companyId: user.companyId,
+            name: { $regex: search, $options: 'i' },
+        }).select('_id');
+
+        const employeeIds = matchingUsers.map((employee) => employee._id);
+
         filter.$or = [
             { name: { $regex: search, $options: 'i' } },
             { phone: { $regex: search, $options: 'i' } },
             { email: { $regex: search, $options: 'i' } },
             { companyName: { $regex: search, $options: 'i' } },
+            { source: { $regex: search, $options: 'i' } },
+            { stage: { $regex: search, $options: 'i' } },
+            { assignedTo: { $in: employeeIds } },
         ];
     }
 

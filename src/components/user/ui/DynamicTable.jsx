@@ -2,7 +2,7 @@
 
 'use client';
 
-import { ChevronDown, ChevronUp, MoreVertical, Eye } from 'lucide-react';
+import { ChevronDown, ChevronUp, MoreVertical, Eye, Pencil, SquarePen } from 'lucide-react';
 
 const DynamicTable = ({
     loading = false,
@@ -101,12 +101,12 @@ const DynamicTable = ({
                                     <div className="flex items-center gap-2">
                                         {col.label}
 
-                                        {col.sortable && (
+                                        {/* {col.sortable && (
                                             <span className="flex flex-col">
                                                 <ChevronUp size={10} />
                                                 <ChevronDown size={10} />
                                             </span>
-                                        )}
+                                        )} */}
                                     </div>
                                 </th>
                             ))}
@@ -169,10 +169,10 @@ const DynamicTable = ({
                                             {col.render
                                                 ? col.render(row)
                                                 : col.type === 'date'
-                                                  ? getNestedValue(row, col.key)
-                                                      ? new Date(getNestedValue(row, col.key)).toLocaleString()
-                                                      : '-'
-                                                  : (getNestedValue(row, col.key) ?? '-')}
+                                                    ? getNestedValue(row, col.key)
+                                                        ? new Date(getNestedValue(row, col.key)).toLocaleString()
+                                                        : '-'
+                                                    : (getNestedValue(row, col.key) ?? '-')}
                                         </td>
                                     ))}
 
@@ -184,7 +184,7 @@ const DynamicTable = ({
                                                 onClick={() => onAction(row)}
                                                 className="btn-primary flex h-8 w-8 items-center justify-center rounded-lg"
                                             >
-                                                <Eye size={18} />
+                                                <SquarePen size={16} />
                                             </button>
                                         </td>
                                     )}
@@ -255,9 +255,8 @@ const DynamicTable = ({
                             type="button"
                             disabled={totalPages === 0 || page >= totalPages}
                             onClick={() => handlePageChange(page + 1)}
-                            className={`border-app h-9 rounded-lg border px-3 ${
-                                totalPages === 0 || page >= totalPages ? 'cursor-not-allowed opacity-50' : 'hover-app'
-                            }`}
+                            className={`border-app h-9 rounded-lg border px-3 ${totalPages === 0 || page >= totalPages ? 'cursor-not-allowed opacity-50' : 'hover-app'
+                                }`}
                         >
                             Next
                         </button>
