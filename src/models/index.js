@@ -11,4 +11,8 @@ import './meeting.model.js';
 import './notification.model.js';
 import './role.model.js';
 import './task.model.js';
+import './invoice.model.js';
 import './user.model.js';
+import './product.model.js';
+import './quotation.model.js';
+import './reminderCenter.model.js';

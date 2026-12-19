@@ -8,8 +8,8 @@ import { getCurrentUser } from '@/utils/auth';
 import Quotation from '@/models/quotation.model.js';
 import '@/models/index.js';
 
-const Product = mongoose.models.Product;
-const Lead = mongoose.models.Lead;
+import Product from '@/models/product.model.js';
+import Lead from '@/models/leads.model.js';
 
 const roundMoney = (value) =>
     Math.round((Number(value) + Number.EPSILON) * 100) / 100;

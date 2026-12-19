@@ -5,14 +5,12 @@ import { connectDB } from '@/config/db';
 import { getCurrentUser } from '@/utils/auth';
 import Invoice from '@/models/invoice.model.js';
 import Quotation from '@/models/quotation.model.js';
+import Product from '@/models/product.model.js';
+import Lead from '@/models/leads.model.js';
 import '@/models/index.js';
 import { getPermissionScope, hasPermission } from '@/utils/permissions';
 
-const Product = mongoose.models.Product;
-const Lead = mongoose.models.Lead;
-
-const roundMoney = (value) =>
-    Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 const AUTH_ERRORS = [
     'Not authenticated',
@@ -174,7 +172,7 @@ export async function POST(request) {
         }
 
         // TODO: Enable after adding invoices.create permission.
-        // if (!hasPermission(user.roleId, 'invoices', 'create')) {
+        // if (!hasPermission(user.roleId, 'invoices', 'add')) {
         //     return NextResponse.json(
         //         { success: false, message: 'Permission denied' },
         //         { status: 403 }

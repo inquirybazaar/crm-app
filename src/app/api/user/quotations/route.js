@@ -4,10 +4,10 @@ import mongoose from 'mongoose';
 import { connectDB } from '@/config/db';
 import { getCurrentUser } from '@/utils/auth';
 import Quotation from '@/models/quotation.model.js';
+import Product from '@/models/product.model.js';
+import Lead from '@/models/leads.model.js';
 import '@/models/index.js';
 import { hasPermission, getPermissionScope } from '@/utils/permissions';
-const Product = mongoose.models.Product;
-const Lead = mongoose.models.Lead;
 
 const roundMoney = (value) => {
     return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
