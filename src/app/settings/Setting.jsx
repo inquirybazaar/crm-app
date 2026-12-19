@@ -13,6 +13,9 @@ import {
     MessageCircle,
     Mail,
     Bell,
+    Package,
+    FileText,
+    Receipt,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSelector } from 'react-redux';
@@ -37,6 +40,35 @@ const sections = [
                 color: 'text-indigo-500 bg-indigo-500/10',
                 title: 'Users & Roles',
                 description: 'Manage team members, access levels, and permissions.',
+            },
+        ],
+    },
+    {
+        title: 'SALES & CATALOG',
+        items: [
+            {
+                icon: Package,
+                href: '/products',
+                permission: 'settings',
+                color: 'text-amber-500 bg-amber-500/10',
+                title: 'Products',
+                description: 'Manage your product catalog, images, pricing, and specifications.',
+            },
+            {
+                icon: FileText,
+                href: '/quotations',
+                permission: 'settings',
+                color: 'text-blue-500 bg-blue-500/10',
+                title: 'Proposals',
+                description: 'Create, manage, and send customer proposals and quotations.',
+            },
+            {
+                icon: Receipt,
+                href: '/invoices',
+                permission: 'settings',
+                color: 'text-green-500 bg-green-500/10',
+                title: 'Invoices',
+                description: 'Create and manage customer invoices, payments, and billing.',
             },
         ],
     },
