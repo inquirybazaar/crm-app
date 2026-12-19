@@ -14,7 +14,10 @@ import {
     Loader2,
     Save,
     FileText,
+    LockKeyhole,
 } from 'lucide-react';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
 
 const INITIAL_FORM = {
     leadId: '',
@@ -58,7 +61,11 @@ const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100)
 
 export default function CreateQuotation() {
     const router = useRouter();
+    const user = useSelector((state) => state.userAuth.user);
+    const role = user?.roleId;
 
+    // Main settings page access
+    const canAdd = hasPermission(role, 'quotations', 'add');
     const [leads, setLeads] = useState([]);
     const [products, setProducts] = useState([]);
 
@@ -349,9 +356,24 @@ export default function CreateQuotation() {
         }
     };
 
-    // ============================================================
-    // RENDER
-    // ============================================================
+    if (!canAdd) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center p-6">
+                <div className="text-center">
+                    <div className="bg-app border-app mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border">
+                        <LockKeyhole size={26} className="text-muted" />
+                    </div>
+                    <h2 className="text-base font-semibold">Access Denied</h2>
+                    <p className="text-muted mt-2 text-xs">
+                        You don't have permission to access Quotations.
+                    </p>
+                    <Link href="/settings" className="btn-primary mt-5 inline-flex rounded-lg px-4 py-2">
+                        Back to Settings
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-[calc(100vh-64px)] space-y-6 bg-surface p-4 text-app md:p-6">

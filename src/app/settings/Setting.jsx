@@ -49,7 +49,7 @@ const sections = [
             {
                 icon: Package,
                 href: '/products',
-                permission: 'settings',
+                permission: 'products',
                 color: 'text-amber-500 bg-amber-500/10',
                 title: 'Products',
                 description: 'Manage your product catalog, images, pricing, and specifications.',
@@ -57,7 +57,7 @@ const sections = [
             {
                 icon: FileText,
                 href: '/quotations',
-                permission: 'settings',
+                permission: 'quotations',
                 color: 'text-blue-500 bg-blue-500/10',
                 title: 'Proposals',
                 description: 'Create, manage, and send customer proposals and quotations.',
@@ -65,7 +65,7 @@ const sections = [
             {
                 icon: Receipt,
                 href: '/invoices',
-                permission: 'settings',
+                permission: 'invoices',
                 color: 'text-green-500 bg-green-500/10',
                 title: 'Invoices',
                 description: 'Create and manage customer invoices, payments, and billing.',

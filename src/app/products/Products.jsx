@@ -14,12 +14,16 @@ import {
     X,
     Image as ImageIcon,
     SquarePen,
+    LockKeyhole,
 } from 'lucide-react';
 import Input from '@/components/user/ui/Input';
 import DynamicTable from '@/components/user/ui/DynamicTable';
 import Modal from '@/components/user/ui/Modal';
 import SelectInput from '@/components/user/ui/SelectInput';
 import TextArea from '@/components/user/ui/TextArea';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
+import Link from 'next/link';
 
 const INITIAL_FORM = {
     name: '',
@@ -33,6 +37,14 @@ const INITIAL_FORM = {
 };
 
 export default function Products() {
+    const user = useSelector((state) => state.userAuth.user);
+    const role = user?.roleId;
+
+    // Main settings page access
+    const canAccess = hasPermission(role, 'products', 'access');
+    const canAdd = hasPermission(role, 'products', 'add');
+    const canEdit = hasPermission(role, 'products', 'edit');
+    const canDelete = hasPermission(role, 'products', 'delete');
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -362,39 +374,62 @@ export default function Products() {
                 </span>
             ),
         },
-        {
-            key: 'action',
-            label: 'Action',
-            render: (row) => (
-                <div className='flex gap-2'>
-                    <button
-                        type="button"
-                        onClick={() => openEditModal(row)}
-                        className="rounded-lg p-2 bg-blue-500 transition hover:bg-blue-600"
-                        title="Edit Product"
-                    >
-                        <SquarePen size={15} />
-                    </button>
+        ...(canEdit || canDelete
+            ? [
+                {
+                    key: 'action',
+                    label: 'Action',
+                    render: (row) => (
+                        <div className="flex items-center gap-2">
+                            {canEdit && (
+                                <button
+                                    type="button"
+                                    onClick={() => openEditModal(row)}
+                                    className="rounded-lg bg-blue-500 p-2 text-white transition hover:bg-blue-600"
+                                    title="Edit Product"
+                                >
+                                    <SquarePen size={15} />
+                                </button>
+                            )}
 
-                    <button
-                        type="button"
-                        onClick={() => handleDelete(row._id)}
-                        className="rounded-lg p-2 bg-red-500 transition hover:bg-red-600"
-                        title="Delete Product"
-                    >
-                        <Trash2 size={15} />
-                    </button>
-                </div>
-            ),
-        },
+                            {canDelete && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleDelete(row._id)}
+                                    className="rounded-lg bg-red-500 p-2 text-white transition hover:bg-red-600"
+                                    title="Delete Product"
+                                >
+                                    <Trash2 size={15} />
+                                </button>
+                            )}
+                        </div>
+                    ),
+                },
+            ]
+            : []),
     ];
 
-    // ============================================================
-    // RENDER
-    // ============================================================
+    if (!canAccess) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center p-6">
+                <div className="text-center">
+                    <div className="bg-app border-app mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border">
+                        <LockKeyhole size={26} className="text-muted" />
+                    </div>
+                    <h2 className="text-base font-semibold">Access Denied</h2>
+                    <p className="text-muted mt-2 text-xs">
+                        You don't have permission to access Products.
+                    </p>
+                    <Link href="/settings" className="btn-primary mt-5 inline-flex rounded-lg px-4 py-2">
+                        Back to Settings
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
-        <div className="bg-surface text-app min-h-screen space-y-6 p-4 md:p-6">
+        <div className="bg-surface text-app min-h-[calc(100vh-64px)] space-y-6 p-4 md:p-6">
 
             {/* HEADER */}
 
@@ -408,15 +443,16 @@ export default function Products() {
                         Manage your company product catalogue.
                     </p>
                 </div>
-
-                <button
-                    type="button"
-                    onClick={openAddModal}
-                    className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium"
-                >
-                    <Plus size={16} />
-                    Add Product
-                </button>
+                {canAdd && (
+                    <button
+                        type="button"
+                        onClick={openAddModal}
+                        className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium"
+                    >
+                        <Plus size={16} />
+                        Add Product
+                    </button>
+                )}
             </div>
 
             {/* SEARCH */}

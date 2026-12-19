@@ -14,12 +14,23 @@ import {
     Eye,
     FileText,
     SquarePen,
+    LockKeyhole,
 } from 'lucide-react';
 
 import DynamicTable from '@/components/user/ui/DynamicTable';
 import SelectInput from '@/components/user/ui/SelectInput';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
 
 export default function Invoices() {
+    const user = useSelector((state) => state.userAuth.user);
+    const role = user?.roleId;
+
+    // Main settings page access
+    const canAccess = hasPermission(role, 'invoices', 'access');
+    const canAdd = hasPermission(role, 'invoices', 'add');
+    const canEdit = hasPermission(role, 'invoices', 'edit');
+    const canDelete = hasPermission(role, 'invoices', 'delete');
     const [invoices, setInvoices] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -248,12 +259,14 @@ export default function Invoices() {
             label: 'ACTION',
             render: (row) => (
                 <div className='flex gap-2'>
-                    <Link
-                        href={`/invoices/${row._id}`}
-                        className="inline-flex items-center gap-2 btn-primary rounded-lg border border-app px-3 py-2 text-xs text-app transition hover-app"
-                    >
-                        <SquarePen size={14} />
-                    </Link>
+                    {canEdit && (
+                        <Link
+                            href={`/invoices/${row._id}`}
+                            className="inline-flex items-center gap-2 btn-primary rounded-lg border border-app px-3 py-2 text-xs text-app transition hover-app"
+                        >
+                            <SquarePen size={14} />
+                        </Link>
+                    )}
 
                     <Link
                         href={`/api/user/invoices/${row._id}/pdf`}
@@ -283,16 +296,30 @@ export default function Invoices() {
         0
     );
 
-    // ============================================================
-    // RENDER
-    // ============================================================
+    if (!canAccess) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center p-6">
+                <div className="text-center">
+                    <div className="bg-app border-app mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border">
+                        <LockKeyhole size={26} className="text-muted" />
+                    </div>
+                    <h2 className="text-base font-semibold">Access Denied</h2>
+                    <p className="text-muted mt-2 text-xs">
+                        You don't have permission to access Invoices.
+                    </p>
+                    <Link href="/settings" className="btn-primary mt-5 inline-flex rounded-lg px-4 py-2">
+                        Back to Settings
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen space-y-6 bg-surface p-4 text-app md:p-6">
 
             {/* HEADER */}
             <div className="flex flex-wrap items-center justify-between gap-4">
-
                 <div className="flex items-center gap-3">
 
                     <div className="rounded-xl bg-green-500/10 p-3 text-green-500">
@@ -311,14 +338,15 @@ export default function Invoices() {
 
                 </div>
 
-                <Link
-                    href="/invoices/create"
-                    className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium"
-                >
-                    <Plus size={16} />
-                    Create Invoice
-                </Link>
-
+                {canAdd && (
+                    <Link
+                        href="/invoices/create"
+                        className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium"
+                    >
+                        <Plus size={16} />
+                        Create Invoice
+                    </Link>
+                )}
             </div>
 
             {/* SUMMARY CARDS */}

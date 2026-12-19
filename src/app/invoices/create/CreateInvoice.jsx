@@ -15,7 +15,10 @@ import {
     Loader2,
     Receipt,
     FileText,
+    LockKeyhole,
 } from 'lucide-react';
+import { hasPermission } from '@/utils/permissions';
+import { useSelector } from 'react-redux';
 
 const today = () => {
     const date = new Date();
@@ -64,7 +67,11 @@ const getList = (data, keys) => {
 
 export default function CreateInvoice() {
     const router = useRouter();
+    const user = useSelector((state) => state.userAuth.user);
+    const role = user?.roleId;
 
+    // Main settings page access
+    const canAdd = hasPermission(role, 'invoices', 'add');
     const [sourceType, setSourceType] = useState('direct');
 
     const [leads, setLeads] = useState([]);
@@ -532,9 +539,24 @@ export default function CreateInvoice() {
         }
     };
 
-    // ============================================================
-    // RENDER
-    // ============================================================
+    if (!canAdd) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center p-6">
+                <div className="text-center">
+                    <div className="bg-app border-app mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border">
+                        <LockKeyhole size={26} className="text-muted" />
+                    </div>
+                    <h2 className="text-base font-semibold">Access Denied</h2>
+                    <p className="text-muted mt-2 text-xs">
+                        You don't have permission to access Invoices.
+                    </p>
+                    <Link href="/settings" className="btn-primary mt-5 inline-flex rounded-lg px-4 py-2">
+                        Back to Settings
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen space-y-6 bg-surface p-4 text-app md:p-6">

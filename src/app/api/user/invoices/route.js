@@ -6,6 +6,7 @@ import { getCurrentUser } from '@/utils/auth';
 import Invoice from '@/models/invoice.model.js';
 import Quotation from '@/models/quotation.model.js';
 import '@/models/index.js';
+import { getPermissionScope, hasPermission } from '@/utils/permissions';
 
 const Product = mongoose.models.Product;
 const Lead = mongoose.models.Lead;
@@ -38,13 +39,16 @@ export async function GET(request) {
             );
         }
 
-        // TODO: Enable after adding invoices.access permission.
-        // if (!hasPermission(user.roleId, 'invoices', 'access')) {
-        //     return NextResponse.json(
-        //         { success: false, message: 'Permission denied' },
-        //         { status: 403 }
-        //     );
-        // }
+        const canAccess = hasPermission(user.roleId, 'invoices', 'access');
+
+        if (!canAccess) {
+            return NextResponse.json(
+                { success: false, message: 'Permission denied' },
+                { status: 403 }
+            );
+        }
+
+        const scope = getPermissionScope(user.roleId, 'invoices');
 
         const { searchParams } = new URL(request.url);
 
@@ -69,6 +73,10 @@ export async function GET(request) {
         const query = {
             companyId: user.companyId,
         };
+
+        if (scope === 'own') {
+            query.createdBy = user._id;
+        }
 
         if (search) {
             query.invoiceNumber = {

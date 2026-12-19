@@ -25,14 +25,6 @@ export const PERMISSION_ACTIONS = [
         key: 'export',
         label: 'Export',
     },
-    // {
-    //     key: 'mass_edit',
-    //     label: 'Mass Edit',
-    // },
-    // {
-    //     key: 'customize',
-    //     label: 'Customize',
-    // },
 ];
 
 export const PERMISSION_SCOPES = [
@@ -64,13 +56,6 @@ export const PERMISSION_MODULES = [
         path: '/leads',
         actions: ['access', 'add', 'edit', 'delete', 'import', 'export',],
     },
-
-    // {
-    //     key: 'clients',
-    //     name: 'Clients',
-    //     path: '/clients',
-    //     actions: ['access', 'add', 'edit', 'delete', 'import', 'export',],
-    // },
 
     {
         key: 'profile',
@@ -119,6 +104,27 @@ export const PERMISSION_MODULES = [
         name: 'Integration',
         path: '/integration',
         actions: ['access', 'add', 'edit', 'delete'],
+    },
+
+    {
+        key: 'products',
+        name: 'Products',
+        path: '/products',
+        actions: ['access', 'add', 'edit', 'delete', 'import', 'export'],
+    },
+
+    {
+        key: 'quotations',
+        name: 'Quotations',
+        path: '/quotations',
+        actions: ['access', 'add', 'edit', 'delete', 'export'],
+    },
+
+    {
+        key: 'invoices',
+        name: 'Invoices',
+        path: '/invoices',
+        actions: ['access', 'add', 'edit', 'delete', 'export'],
     },
 
     {

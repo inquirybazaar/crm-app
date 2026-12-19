@@ -4,13 +4,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { Search, RefreshCw, FileText, Plus, Eye } from 'lucide-react';
+import { Search, RefreshCw, FileText, Plus, Eye, LockKeyhole, SquarePen } from 'lucide-react';
 
 import DynamicTable from '@/components/user/ui/DynamicTable';
 import SelectInput from '@/components/user/ui/SelectInput';
 import Link from 'next/link';
+import { useSelector } from 'react-redux';
+import { hasPermission } from '@/utils/permissions';
 
 export default function Quotations() {
+    const user = useSelector((state) => state.userAuth.user);
+    const role = user?.roleId;
+
+    // Main settings page access
+    const canAccess = hasPermission(role, 'quotations', 'access');
+    const canAdd = hasPermission(role, 'quotations', 'add');
+    const canEdit = hasPermission(role, 'quotations', 'edit');
+    const canDelete = hasPermission(role, 'quotations', 'delete');
     const [quotations, setQuotations] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -184,19 +194,23 @@ export default function Quotations() {
             key: 'action',
             label: 'ACTION',
             render: (row) => (
-                <div className=' flex gap-2'>
-                    <Link
-                        href={`/quotations/${row._id}`}
-                        className="inline-flex items-center btn-primary gap-2 rounded-lg border border-app px-3 py-2 text-xs text-app transition hover-app"
-                    >
-                        <Eye size={14} />
-                    </Link>
+                <div className="flex items-center gap-2">
+                    {canEdit && (
+                        <Link
+                            href={`/quotations/${row._id}`}
+                            className="btn-primary inline-flex items-center gap-2 rounded-lg border border-app px-3 py-2 text-xs text-app transition hover-app"
+                            title="View Quotation"
+                        >
+                            <SquarePen size={14} />
+                        </Link>
+                    )}
 
                     <Link
                         href={`/api/user/quotations/${row._id}/pdf`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 text-white rounded-lg border border-red-500/30 px-3 py-2 text-xs bg-red-500 transition hover:bg-red-600"
+                        className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500 px-3 py-2 text-xs text-white transition hover:bg-red-600"
+                        title="Download PDF"
                     >
                         <FileText size={14} />
                         PDF
@@ -206,15 +220,29 @@ export default function Quotations() {
         },
     ];
 
-    // ============================================================
-    // RENDER
-    // ============================================================
+    if (!canAccess) {
+        return (
+            <div className="bg-surface text-app flex min-h-[calc(100vh-64px)] items-center justify-center p-6">
+                <div className="text-center">
+                    <div className="bg-app border-app mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border">
+                        <LockKeyhole size={26} className="text-muted" />
+                    </div>
+                    <h2 className="text-base font-semibold">Access Denied</h2>
+                    <p className="text-muted mt-2 text-xs">
+                        You don't have permission to access Quotations.
+                    </p>
+                    <Link href="/settings" className="btn-primary mt-5 inline-flex rounded-lg px-4 py-2">
+                        Back to Settings
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-[calc(100vh-64px)] space-y-6 bg-surface p-4 text-app md:p-6">
 
             {/* HEADER */}
-
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <div className="rounded-xl bg-blue-500/10 p-3 text-blue-500">
@@ -237,18 +265,19 @@ export default function Quotations() {
                         Total Quotations: {total}
                     </span>
 
-                    <Link
-                        href="/quotations/create"
-                        className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium"
-                    >
-                        <Plus size={16} />
-                        Create Quotation
-                    </Link>
+                    {canAdd && (
+                        <Link
+                            href="/quotations/create"
+                            className="btn-primary flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium"
+                        >
+                            <Plus size={16} />
+                            Create Quotation
+                        </Link>
+                    )}
                 </div>
             </div>
 
             {/* SEARCH AND FILTER */}
-
             <div className="flex flex-col gap-3 sm:flex-row">
 
                 <div className="bg-card border-app flex flex-1 items-center gap-3 rounded-xl border px-4 py-3">
@@ -298,7 +327,6 @@ export default function Quotations() {
             </div>
 
             {/* QUOTATIONS TABLE */}
-
             <div className="bg-card border-app overflow-hidden rounded-xl border">
                 <DynamicTable
                     loading={loading}

@@ -1,6 +1,6 @@
 // src/constants/navigation.js
 
-import { LayoutDashboard, Users, ClipboardList, BarChart3, PhoneCall, Settings } from 'lucide-react';
+import { LayoutDashboard, Users, ClipboardList, BarChart3, PhoneCall, Settings, FileText, Receipt } from 'lucide-react';
 
 /**
  * Client app navigation.
@@ -27,7 +27,6 @@ export const NAV_ITEMS = [
         href: '/tasks',
         icon: ClipboardList,
     },
-
     {
         module: 'call_logs',
         name: 'Call Logs',
@@ -39,6 +38,19 @@ export const NAV_ITEMS = [
         name: 'Reports',
         href: '/reports',
         icon: BarChart3,
+    },
+
+    {
+        module: 'quotations',
+        name: 'Proposals',
+        href: '/quotations',
+        icon: FileText,
+    },
+    {
+        module: 'invoices',
+        name: 'Invoices',
+        href: '/invoices',
+        icon: Receipt,
     },
     {
         module: 'settings',

@@ -5,7 +5,7 @@ import { connectDB } from '@/config/db';
 import { getCurrentUser } from '@/utils/auth';
 import Quotation from '@/models/quotation.model.js';
 import '@/models/index.js';
-
+import { hasPermission, getPermissionScope } from '@/utils/permissions';
 const Product = mongoose.models.Product;
 const Lead = mongoose.models.Lead;
 
@@ -65,13 +65,16 @@ export async function GET(request) {
             );
         }
 
-        // TODO: Enable after adding quotations.access to permissions.
-        // if (!hasPermission(user.roleId, 'quotations', 'access')) {
-        //     return NextResponse.json(
-        //         { success: false, message: 'Permission denied' },
-        //         { status: 403 }
-        //     );
-        // }
+        const canAccess = hasPermission(user.roleId, 'quotations', 'access');
+
+        if (!canAccess) {
+            return NextResponse.json(
+                { success: false, message: 'Permission denied' },
+                { status: 403 }
+            );
+        }
+
+        const scope = getPermissionScope(user.roleId, 'quotations');
 
         const { searchParams } = new URL(request.url);
 
@@ -94,6 +97,14 @@ export async function GET(request) {
         const query = {
             companyId: user.companyId,
         };
+
+        if (scope === 'own') {
+            query.createdBy = user._id;
+        }
+
+        // For team scope, filter by users reporting to the current user.
+        // This requires your User model to expose a reporting-manager relationship.
+        // Don't use an unverified field here.
 
         if (search) {
             query.quotationNumber = {

@@ -25,6 +25,9 @@ export function middleware(request) {
         '/team-management',
         '/integration',
         '/support',
+        '/products',
+        '/quotations',
+        '/invoices',
         '/settings',
     ];
 
