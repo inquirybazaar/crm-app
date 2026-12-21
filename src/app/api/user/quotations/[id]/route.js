@@ -160,6 +160,7 @@ export async function PUT(request, { params }) {
             deliveryTerms = '',
             notes = '',
             termsAndConditions = '',
+            status = quotation.status || 'draft',
         } = body;
 
         // Validate lead.
@@ -169,6 +170,25 @@ export async function PUT(request, { params }) {
         ) {
             return NextResponse.json(
                 { success: false, message: 'Valid lead is required' },
+                { status: 400 }
+            );
+        }
+
+        const allowedStatuses = [
+            'draft',
+            'sent',
+            'accepted',
+            'rejected',
+            'expired',
+            'converted',
+        ];
+
+        if (!allowedStatuses.includes(status)) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: 'Invalid quotation status',
+                },
                 { status: 400 }
             );
         }
@@ -388,6 +408,7 @@ export async function PUT(request, { params }) {
 
         // Update quotation. Keep quotation number and status unchanged.
         quotation.leadId = lead._id;
+        quotation.status = status;
         quotation.items = quotationItems;
 
         quotation.subtotal = subtotal;

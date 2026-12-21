@@ -165,6 +165,9 @@ export async function PUT(request, { params }) {
         const {
             leadId,
             items,
+            status = invoice.status || 'draft',
+            paymentStatus: requestedPaymentStatus = invoice.paymentStatus || 'unpaid',
+            paidAmount: requestedPaidAmount = 0,
             discountType = 'fixed',
             discountValue = 0,
             gstPercentage = 0,
@@ -175,14 +178,39 @@ export async function PUT(request, { params }) {
             termsAndConditions = '',
         } = body;
 
+        const allowedStatuses = ['draft', 'sent', 'cancelled'];
+
+        if (!allowedStatuses.includes(status)) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: 'Invalid invoice status',
+                },
+                { status: 400 }
+            );
+        }
+
+        const allowedPaymentStatuses = [
+            'unpaid',
+            'partially_paid',
+            'paid',
+            'overdue',
+        ];
+
+        if (!allowedPaymentStatuses.includes(requestedPaymentStatus)) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: 'Invalid payment status',
+                },
+                { status: 400 }
+            );
+        }
+
         // ========================================================
         // VALIDATE LEAD
         // ========================================================
-
-        if (
-            !leadId ||
-            !mongoose.Types.ObjectId.isValid(leadId)
-        ) {
+        if (!leadId || !mongoose.Types.ObjectId.isValid(leadId)) {
             return NextResponse.json(
                 { success: false, message: 'Valid lead is required' },
                 { status: 400 }
@@ -204,7 +232,6 @@ export async function PUT(request, { params }) {
         // ========================================================
         // VALIDATE PRODUCTS
         // ========================================================
-
         if (!Array.isArray(items) || items.length === 0) {
             return NextResponse.json(
                 {
@@ -273,11 +300,7 @@ export async function PUT(request, { params }) {
         // VALIDATE CURRENCY
         // ========================================================
 
-        const currencies = new Set(
-            products.map((product) =>
-                (product.currency || 'INR').toUpperCase()
-            )
-        );
+        const currencies = new Set(products.map((product) => (product.currency || 'INR').toUpperCase()));
 
         if (currencies.size > 1) {
             return NextResponse.json(
@@ -426,33 +449,43 @@ export async function PUT(request, { params }) {
         }
 
         // ========================================================
-        // PRESERVE EXISTING PAYMENTS
+        // VALIDATE AND CALCULATE PAID AMOUNT
         // ========================================================
 
-        const paidAmount = Number(invoice.paidAmount || 0);
+        let paidAmount = 0;
 
-        if (paidAmount > totalAmount) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: 'New invoice total cannot be lower than the amount already paid',
-                },
-                { status: 400 }
-            );
+        if (requestedPaymentStatus === 'paid') {
+            // Fully paid: automatically use the invoice grand total.
+            paidAmount = totalAmount;
         }
 
-        let paymentStatus = 'unpaid';
+        else if (requestedPaymentStatus === 'partially_paid') {
+            // Partially paid: use the amount entered by the user.
+            paidAmount = Number(requestedPaidAmount);
 
-        if (paidAmount >= totalAmount && totalAmount > 0) {
-            paymentStatus = 'paid';
-        } else if (paidAmount > 0) {
-            paymentStatus = 'partially_paid';
-        } else if (
-            finalDueDate &&
-            finalDueDate < new Date()
-        ) {
-            paymentStatus = 'overdue';
+            if (
+                !Number.isFinite(paidAmount) ||
+                paidAmount <= 0 ||
+                paidAmount >= totalAmount
+            ) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: 'Paid amount must be greater than zero and less than the invoice total',
+                    },
+                    { status: 400 }
+                );
+            }
+
+            paidAmount = roundMoney(paidAmount);
         }
+
+        else {
+            // Unpaid or overdue: no amount received.
+            paidAmount = 0;
+        }
+
+        const paymentStatus = requestedPaymentStatus;
 
         // ========================================================
         // UPDATE INVOICE
@@ -460,7 +493,7 @@ export async function PUT(request, { params }) {
 
         invoice.leadId = lead._id;
         invoice.items = quotationItems;
-
+        invoice.status = status;
         invoice.subtotal = subtotal;
 
         invoice.discountType = discountType;

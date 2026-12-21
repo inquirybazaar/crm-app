@@ -20,6 +20,7 @@ import { hasPermission } from '@/utils/permissions';
 
 const INITIAL_FORM = {
     leadId: '',
+    status: 'draft',
     quotationDate: '',
     validUntil: '',
     discountType: 'fixed',
@@ -160,11 +161,8 @@ export default function QuotationDetail() {
             setProducts([...productMap.values()]);
 
             setForm({
-                leadId:
-                    currentLead?._id ||
-                    quotation.leadId ||
-                    '',
-
+                leadId: currentLead?._id || quotation.leadId || '',
+                status: quotation.status || 'draft',
                 quotationDate: toDateInput(quotation.quotationDate),
                 validUntil: toDateInput(quotation.validUntil),
 
@@ -413,7 +411,7 @@ export default function QuotationDetail() {
 
             const payload = {
                 leadId: form.leadId,
-
+                status: form.status,
                 items: items.map((item) => ({
                     productId: item.productId,
                     quantity: Number(item.quantity),
@@ -441,7 +439,7 @@ export default function QuotationDetail() {
                 data.message || 'Quotation updated successfully'
             );
 
-            router.push(`/quotations/${id}`);
+            router.push(`/quotations`);
         } catch (error) {
             toast.error(
                 error.response?.data?.message ||
@@ -523,7 +521,7 @@ export default function QuotationDetail() {
 
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
-                        <div className="md:col-span-2">
+                        <div className="">
                             <label className="mb-2 block text-xs font-medium">
                                 Customer / Lead *
                             </label>
@@ -548,6 +546,27 @@ export default function QuotationDetail() {
                                             : ''}
                                     </option>
                                 ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="mb-2 block text-xs font-medium">
+                                Quotation Status *
+                            </label>
+
+                            <select
+                                name="status"
+                                value={form.status}
+                                onChange={handleChange}
+                                required
+                                className={inputClass}
+                            >
+                                <option value="draft">Draft</option>
+                                <option value="sent">Sent</option>
+                                <option value="accepted">Accepted</option>
+                                <option value="rejected">Rejected</option>
+                                <option value="expired">Expired</option>
+                                <option value="converted">Converted</option>
                             </select>
                         </div>
 
@@ -959,7 +978,7 @@ export default function QuotationDetail() {
                 <div className="flex flex-wrap justify-end gap-3">
 
                     <Link
-                        href={`/quotations/${id}`}
+                        href={`/quotations`}
                         className="hover-app rounded-lg border border-app px-5 py-2.5 text-xs font-medium"
                     >
                         Cancel

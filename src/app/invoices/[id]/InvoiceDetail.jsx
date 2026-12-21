@@ -56,6 +56,9 @@ const roundMoney = (value) =>
 
 const INITIAL_FORM = {
     leadId: '',
+    status: 'draft',
+    paymentStatus: 'unpaid',
+    paidAmount: 0,
     invoiceDate: '',
     dueDate: '',
     discountType: 'fixed',
@@ -175,11 +178,10 @@ export default function EditInvoice() {
             setProducts([...productMap.values()]);
 
             setForm({
-                leadId:
-                    currentLead?._id ||
-                    invoice.leadId ||
-                    '',
-
+                leadId: currentLead?._id || invoice.leadId || '',
+                status: invoice.status || 'draft',
+                paymentStatus: invoice.paymentStatus || 'unpaid',
+                paidAmount: invoice.paidAmount ?? 0,
                 invoiceDate: toDateInput(invoice.invoiceDate),
                 dueDate: toDateInput(invoice.dueDate),
 
@@ -224,10 +226,25 @@ export default function EditInvoice() {
     const handleChange = (e) => {
         const { name, value } = e.target;
 
-        setForm((prev) => ({
-            ...prev,
-            [name]: value,
-        }));
+        setForm((prev) => {
+            if (name === 'paymentStatus') {
+                return {
+                    ...prev,
+                    paymentStatus: value,
+                    paidAmount:
+                        value === 'paid'
+                            ? calculations.totalAmount
+                            : ['unpaid', 'overdue'].includes(value)
+                                ? 0
+                                : prev.paidAmount,
+                };
+            }
+
+            return {
+                ...prev,
+                [name]: value,
+            };
+        });
     };
 
     // ============================================================
@@ -426,11 +443,34 @@ export default function EditInvoice() {
             return toast.error('Invalid invoice total');
         }
 
+        let finalPaidAmount = 0;
+
+        if (form.paymentStatus === 'paid') {
+            finalPaidAmount = calculations.totalAmount;
+        }
+
+        if (form.paymentStatus === 'partially_paid') {
+            finalPaidAmount = Number(form.paidAmount);
+
+            if (
+                !Number.isFinite(finalPaidAmount) ||
+                finalPaidAmount <= 0 ||
+                finalPaidAmount >= calculations.totalAmount
+            ) {
+                return toast.error(
+                    'Paid amount must be greater than zero and less than the invoice total'
+                );
+            }
+        }
+
         try {
             setSaving(true);
 
             const payload = {
                 leadId: form.leadId,
+                status: form.status,
+                paymentStatus: form.paymentStatus,
+                paidAmount: finalPaidAmount,
 
                 items: items.map((item) => ({
                     productId: item.productId,
@@ -563,7 +603,6 @@ export default function EditInvoice() {
                     </h2>
 
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-
                         <div className="md:col-span-2">
                             <label className="mb-2 block text-xs font-medium">
                                 Customer / Lead *
@@ -588,6 +627,75 @@ export default function EditInvoice() {
                                 ))}
                             </select>
                         </div>
+
+                        <div>
+                            <label className="mb-2 block text-xs font-medium">
+                                Invoice Status *
+                            </label>
+
+                            <select
+                                name="status"
+                                value={form.status}
+                                onChange={handleChange}
+                                className={inputClass}
+                            >
+                                <option value="draft">Draft</option>
+                                <option value="sent">Sent</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="mb-2 block text-xs font-medium">
+                                Payment Status *
+                            </label>
+
+                            <select
+                                name="paymentStatus"
+                                value={form.paymentStatus}
+                                onChange={handleChange}
+                                className={inputClass}
+                            >
+                                <option value="unpaid">Unpaid</option>
+                                <option value="partially_paid">Partially Paid</option>
+                                <option value="paid">Paid</option>
+                                <option value="overdue">Overdue</option>
+                            </select>
+                        </div>
+
+                        {['paid', 'partially_paid'].includes(form.paymentStatus) && (
+                            <div>
+                                <label className="mb-2 block text-xs font-medium">
+                                    Paid Amount *
+                                </label>
+
+                                <input
+                                    type="number"
+                                    name="paidAmount"
+                                    min="0"
+                                    max={calculations.totalAmount}
+                                    step="0.01"
+                                    value={
+                                        form.paymentStatus === 'paid'
+                                            ? calculations.totalAmount
+                                            : form.paidAmount
+                                    }
+                                    disabled={form.paymentStatus === 'paid'}
+                                    onChange={handleChange}
+                                    required
+                                    className={`${inputClass} ${form.paymentStatus === 'paid'
+                                        ? 'cursor-not-allowed opacity-70'
+                                        : ''
+                                        }`}
+                                />
+
+                                <p className="mt-1 text-[10px] text-muted">
+                                    {form.paymentStatus === 'paid'
+                                        ? 'Full invoice amount is automatically marked as paid.'
+                                        : 'Enter the amount received from the customer.'}
+                                </p>
+                            </div>
+                        )}
 
                         <div>
                             <label className="mb-2 block text-xs font-medium">
@@ -618,7 +726,6 @@ export default function EditInvoice() {
                                 className={inputClass}
                             />
                         </div>
-
                     </div>
                 </div>
 

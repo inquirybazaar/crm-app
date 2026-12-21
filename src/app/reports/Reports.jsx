@@ -20,6 +20,7 @@ import {
     Clock3,
     LayoutDashboard,
 } from 'lucide-react';
+import Link from 'next/link';
 
 const RANGES = [
     { label: 'Today', value: 'today' },
@@ -621,6 +622,13 @@ export default function Reports() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                        href="/reports/comparison"
+                        className="btn-primary flex items-center gap-2 rounded-xl px-4 py-2 text-sm"
+                    >
+                        <BarChart3 size={17} />
+                        Monthly Comparison
+                    </Link>
                     <button
                         type="button"
                         onClick={() => setRefreshKey((value) => value + 1)}
@@ -660,8 +668,8 @@ export default function Reports() {
                                     type="button"
                                     onClick={() => setRange(item.value)}
                                     className={`px-4 py-2 rounded-xl text-sm font-medium border transition-colors ${range === item.value
-                                            ? 'bg-blue-600 border-blue-600 text-white'
-                                            : 'bg-surface border-app text-app hover-app'
+                                        ? 'bg-blue-600 border-blue-600 text-white'
+                                        : 'bg-surface border-app text-app hover-app'
                                         }`}
                                 >
                                     {item.label}
@@ -726,8 +734,8 @@ export default function Reports() {
                                 type="button"
                                 onClick={() => setActiveTab(tab.label)}
                                 className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${active
-                                        ? 'border-blue-500 text-blue-500'
-                                        : 'border-transparent text-muted hover:text-app'
+                                    ? 'border-blue-500 text-blue-500'
+                                    : 'border-transparent text-muted hover:text-app'
                                     }`}
                             >
                                 <Icon size={17} />

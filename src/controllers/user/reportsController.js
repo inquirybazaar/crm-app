@@ -945,3 +945,315 @@ export const getReportsService = async ({
         comparison,
     };
 };
+
+// ============================================================
+// MONTHLY COMPARISON SERVICE
+// ============================================================
+
+export const getMonthlyComparisonService = async ({
+    user,
+    month,
+    previousMonth,
+}) => {
+    if (!user) {
+        throw new Error('User not found.');
+    }
+
+    const isValidMonth = (value) => {
+        if (!/^\d{4}-\d{2}$/.test(value || '')) return false;
+
+        const [year, monthNumber] = value.split('-').map(Number);
+
+        return (
+            year >= 2000 &&
+            monthNumber >= 1 &&
+            monthNumber <= 12
+        );
+    };
+
+    if (!isValidMonth(month) || !isValidMonth(previousMonth)) {
+        throw new Error(
+            'Invalid month. Both months must use YYYY-MM format.'
+        );
+    }
+
+    const getMonthRange = (value) => {
+        const [year, monthNumber] = value.split('-').map(Number);
+
+        return {
+            start: new Date(year, monthNumber - 1, 1),
+            end: new Date(year, monthNumber, 1),
+        };
+    };
+
+    const currentRange = getMonthRange(month);
+    const previousRange = getMonthRange(previousMonth);
+
+    const companyId = user.companyId;
+    const userId = user._id;
+
+    const isAdmin =
+        user.roleId?.isSystemRole === true &&
+        user.roleId?.name?.toLowerCase() === 'admin';
+
+    // --------------------------------------------------------
+    // DATA VISIBILITY
+    // --------------------------------------------------------
+
+    const leadFilter = isAdmin
+        ? { companyId }
+        : { companyId, assignedTo: userId };
+
+    const taskFilter = isAdmin
+        ? { companyId }
+        : {
+            companyId,
+            $or: [
+                { createdBy: userId },
+                { assignedTo: userId },
+            ],
+        };
+
+    const callFilter = isAdmin
+        ? { companyId }
+        : { companyId, callerId: userId };
+
+    // --------------------------------------------------------
+    // DATE FILTERS
+    // --------------------------------------------------------
+
+    const currentLeadFilter = {
+        ...leadFilter,
+        createdAt: {
+            $gte: currentRange.start,
+            $lt: currentRange.end,
+        },
+    };
+
+    const previousLeadFilter = {
+        ...leadFilter,
+        createdAt: {
+            $gte: previousRange.start,
+            $lt: previousRange.end,
+        },
+    };
+
+    const currentTaskFilter = {
+        ...taskFilter,
+        createdAt: {
+            $gte: currentRange.start,
+            $lt: currentRange.end,
+        },
+    };
+
+    const previousTaskFilter = {
+        ...taskFilter,
+        createdAt: {
+            $gte: previousRange.start,
+            $lt: previousRange.end,
+        },
+    };
+
+    const currentCallFilter = {
+        ...callFilter,
+        calledAt: {
+            $gte: currentRange.start,
+            $lt: currentRange.end,
+        },
+    };
+
+    const previousCallFilter = {
+        ...callFilter,
+        calledAt: {
+            $gte: previousRange.start,
+            $lt: previousRange.end,
+        },
+    };
+
+    // --------------------------------------------------------
+    // FETCH BOTH MONTHS
+    // --------------------------------------------------------
+
+    const [
+        currentLeads,
+        previousLeads,
+        currentTasks,
+        previousTasks,
+        currentCalls,
+        previousCalls,
+    ] = await Promise.all([
+        getLeadSummary(currentLeadFilter),
+        getLeadSummary(previousLeadFilter),
+
+        getTaskSummary(
+            currentTaskFilter,
+            currentRange.start,
+            currentRange.end
+        ),
+        getTaskSummary(
+            previousTaskFilter,
+            previousRange.start,
+            previousRange.end
+        ),
+
+        getCallSummary(currentCallFilter),
+        getCallSummary(previousCallFilter),
+    ]);
+
+    // --------------------------------------------------------
+    // FORMAT MONTH DATA
+    // --------------------------------------------------------
+
+    const makeSnapshot = (leads, tasks, calls) => ({
+        leads: {
+            total: leads.total,
+            won: leads.won,
+            lost: leads.pipeline.lost.count,
+            conversionRate: leads.conversionRate,
+            winRate: leads.winRate,
+            pipeline: leads.pipeline,
+            sources: leads.sources,
+        },
+
+        deals: {
+            totalValue: leads.deals.totalValue,
+            wonValue: leads.deals.wonValue,
+            lostValue: leads.deals.lostValue,
+            openPipelineValue: leads.deals.openPipelineValue,
+        },
+
+        calls: {
+            total: calls.total,
+            initiated: calls.initiated,
+            completed: calls.completed,
+            missed: calls.missed,
+            busy: calls.busy,
+            noAnswer: calls.no_answer,
+            failed: calls.failed,
+            connectionRate: calls.connectionRate,
+            totalDuration: calls.totalDuration,
+            averageDuration: Number(calls.averageDuration || 0),
+            daily: calls.daily,
+        },
+
+        tasks: {
+            total: tasks.total,
+            completed: tasks.completed,
+            pending: tasks.pending,
+            cancelled: tasks.cancelled,
+            overdue: tasks.overdue,
+            completionRate: tasks.completionRate,
+            completedOnTime: tasks.completedOnTime,
+            completedLate: tasks.completedLate,
+        },
+    });
+
+    const current = makeSnapshot(
+        currentLeads,
+        currentTasks,
+        currentCalls
+    );
+
+    const previous = makeSnapshot(
+        previousLeads,
+        previousTasks,
+        previousCalls
+    );
+
+    // --------------------------------------------------------
+    // COMPARISON METRICS
+    // --------------------------------------------------------
+
+    const comparisons = {
+        leads: getPercentageChange(
+            current.leads.total,
+            previous.leads.total
+        ),
+
+        wonLeads: getPercentageChange(
+            current.leads.won,
+            previous.leads.won
+        ),
+
+        conversionRate: getPercentageChange(
+            current.leads.conversionRate,
+            previous.leads.conversionRate
+        ),
+
+        totalDealValue: getPercentageChange(
+            current.deals.totalValue,
+            previous.deals.totalValue
+        ),
+
+        wonDealValue: getPercentageChange(
+            current.deals.wonValue,
+            previous.deals.wonValue
+        ),
+
+        lostDealValue: getPercentageChange(
+            current.deals.lostValue,
+            previous.deals.lostValue
+        ),
+
+        openPipelineValue: getPercentageChange(
+            current.deals.openPipelineValue,
+            previous.deals.openPipelineValue
+        ),
+
+        calls: getPercentageChange(
+            current.calls.total,
+            previous.calls.total
+        ),
+
+        completedCalls: getPercentageChange(
+            current.calls.completed,
+            previous.calls.completed
+        ),
+
+        connectionRate: getPercentageChange(
+            current.calls.connectionRate,
+            previous.calls.connectionRate
+        ),
+
+        averageCallDuration: getPercentageChange(
+            current.calls.averageDuration,
+            previous.calls.averageDuration
+        ),
+
+        tasks: getPercentageChange(
+            current.tasks.total,
+            previous.tasks.total
+        ),
+
+        completedTasks: getPercentageChange(
+            current.tasks.completed,
+            previous.tasks.completed
+        ),
+
+        overdueTasks: getPercentageChange(
+            current.tasks.overdue,
+            previous.tasks.overdue
+        ),
+    };
+
+    return {
+        month,
+        previousMonth,
+        isAdmin,
+
+        currentMonth: {
+            from: currentRange.start,
+            to: currentRange.end,
+            data: current,
+        },
+
+        previousMonthData: {
+            from: previousRange.start,
+            to: previousRange.end,
+            data: previous,
+        },
+
+        comparisons,
+    };
+};
+
