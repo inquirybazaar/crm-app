@@ -102,3 +102,261 @@ html {
 .btn-primary:hover {
     background: var(--primary-hover);
 }
+
+
+/* =========================================
+   DATE RANGE PICKER - THEME SUPPORT
+========================================= */
+
+.dashboard-date-calendar {
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+/* Main calendar */
+
+.dashboard-date-calendar .rdrDateRangePickerWrapper,
+.dashboard-date-calendar .rdrCalendarWrapper,
+.dashboard-date-calendar .rdrMonth,
+.dashboard-date-calendar .rdrMonths,
+.dashboard-date-calendar .rdrMonthAndYearWrapper {
+    color: var(--text);
+    background: var(--surface);
+}
+
+/* Date display */
+
+.dashboard-date-calendar .rdrDateDisplayWrapper {
+    background: var(--card);
+}
+
+.dashboard-date-calendar .rdrDateDisplayItem {
+    background: var(--background);
+    border: 1px solid var(--border);
+    box-shadow: none;
+}
+
+.dashboard-date-calendar .rdrDateDisplayItem input {
+    color: var(--text);
+}
+
+/* Month and year */
+
+.dashboard-date-calendar .rdrMonthAndYearPickers select {
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.dashboard-date-calendar .rdrMonthAndYearPickers select option {
+    color: var(--text);
+    background: var(--surface);
+}
+
+.dashboard-date-calendar .rdrNextPrevButton {
+    background: var(--hover);
+}
+
+.dashboard-date-calendar .rdrNextPrevButton:hover {
+    background: var(--border);
+}
+
+/* Weekdays */
+
+.dashboard-date-calendar .rdrWeekDay {
+    color: var(--text-secondary);
+    background: var(--surface);
+}
+
+/* =========================================
+   IMPORTANT: DATE CELL BACKGROUNDS
+========================================= */
+
+.dashboard-date-calendar .rdrDays,
+.dashboard-date-calendar .rdrDay,
+.dashboard-date-calendar .rdrDayPassive,
+.dashboard-date-calendar .rdrDayDisabled {
+    background: var(--surface) !important;
+}
+
+/* Date numbers */
+
+.dashboard-date-calendar .rdrDayNumber span {
+    color: var(--text);
+}
+
+.dashboard-date-calendar .rdrDayPassive .rdrDayNumber span {
+    color: var(--text-secondary);
+    opacity: 0.45;
+}
+
+/* Disabled dates - fixes white future dates */
+
+.dashboard-date-calendar .rdrDayDisabled,
+.dashboard-date-calendar .rdrDayDisabled .rdrDayNumber span {
+    background: var(--surface) !important;
+    color: var(--text-secondary) !important;
+    opacity: 0.55;
+}
+
+/* Hover */
+
+.dashboard-date-calendar .rdrDay:not(.rdrDayPassive):not(.rdrDayDisabled):hover {
+    background: var(--hover) !important;
+}
+
+.dashboard-date-calendar .rdrDayToday .rdrDayNumber span:after {
+    background: var(--primary);
+}
+
+/* =========================================
+   SELECTED DATE RANGE
+========================================= */
+
+.dashboard-date-calendar .rdrInRange {
+    background: color-mix(in srgb, var(--primary) 16%, var(--surface));
+    color: var(--text);
+}
+
+.dashboard-date-calendar .rdrStartEdge,
+.dashboard-date-calendar .rdrEndEdge,
+.dashboard-date-calendar .rdrSelected {
+    background: var(--primary);
+}
+
+.dashboard-date-calendar .rdrStartEdge .rdrDayNumber span,
+.dashboard-date-calendar .rdrEndEdge .rdrDayNumber span,
+.dashboard-date-calendar .rdrSelected .rdrDayNumber span {
+    color: #ffffff !important;
+}
+
+.dashboard-date-calendar .rdrDayStartPreview,
+.dashboard-date-calendar .rdrDayInPreview,
+.dashboard-date-calendar .rdrDayEndPreview {
+    border-color: var(--primary);
+}
+
+/* =========================================
+   STATIC RANGES - LEFT SIDEBAR
+========================================= */
+
+.dashboard-date-calendar .rdrDefinedRangesWrapper {
+    background: var(--card);
+    border-right: 1px solid var(--border);
+}
+
+.dashboard-date-calendar .rdrStaticRange {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+}
+
+.dashboard-date-calendar .rdrStaticRangeLabel {
+    color: var(--text);
+    font-size: 12px;
+}
+
+.dashboard-date-calendar .rdrStaticRange:hover,
+.dashboard-date-calendar .rdrStaticRange:focus {
+    background: var(--hover);
+}
+
+.dashboard-date-calendar .rdrStaticRangeSelected {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.dashboard-date-calendar .rdrInputRanges {
+    display: none;
+}
+
+/* =========================================
+   DARK THEME
+========================================= */
+
+:root.dark .dashboard-date-calendar {
+    color-scheme: dark;
+}
+
+:root.dark .dashboard-date-calendar .rdrDayDisabled,
+:root.dark .dashboard-date-calendar .rdrDayPassive {
+    background: var(--surface) !important;
+}
+
+:root.dark .dashboard-date-calendar .rdrDayDisabled .rdrDayNumber span {
+    color: var(--text-secondary) !important;
+}
+
+/* =========================================
+   LIGHT THEME
+========================================= */
+
+:root.light .dashboard-date-calendar {
+    color-scheme: light;
+}
+
+
+/* Fix static range hover in dark mode */
+
+:root.dark .dashboard-date-calendar .rdrStaticRange:hover,
+:root.dark .dashboard-date-calendar .rdrStaticRange:focus,
+:root.dark .dashboard-date-calendar .rdrStaticRange:hover .rdrStaticRangeLabel,
+:root.dark .dashboard-date-calendar .rdrStaticRange:focus .rdrStaticRangeLabel {
+    background: var(--hover) !important;
+    color: var(--text) !important;
+}
+
+:root.dark .dashboard-date-calendar .rdrStaticRangeLabel {
+    background: transparent !important;
+    color: var(--text) !important;
+}
+
+/* Light theme hover */
+
+:root.light .dashboard-date-calendar .rdrStaticRange:hover,
+:root.light .dashboard-date-calendar .rdrStaticRange:focus,
+:root.light .dashboard-date-calendar .rdrStaticRange:hover .rdrStaticRangeLabel,
+:root.light .dashboard-date-calendar .rdrStaticRange:focus .rdrStaticRangeLabel {
+    background: var(--hover) !important;
+    color: var(--text) !important;
+}
+
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 640px) {
+    .dashboard-date-calendar {
+        right: 0;
+        max-width: calc(100vw - 24px);
+    }
+
+    .dashboard-date-calendar .rdrDateRangePickerWrapper {
+        display: flex;
+        max-width: calc(100vw - 24px);
+    }
+
+    .dashboard-date-calendar .rdrDefinedRangesWrapper {
+        width: 115px;
+        min-width: 115px;
+    }
+
+    .dashboard-date-calendar .rdrCalendarWrapper {
+        min-width: 0;
+        width: auto;
+    }
+
+    .dashboard-date-calendar .rdrMonths {
+        flex-direction: column;
+    }
+
+    .dashboard-date-calendar .rdrMonth {
+        width: 100%;
+        padding: 0 8px 8px;
+    }
+}

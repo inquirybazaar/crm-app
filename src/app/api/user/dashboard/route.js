@@ -1,3 +1,4 @@
+
 // src/app/api/user/dashboard/route.js
 
 import { NextResponse } from 'next/server';
@@ -5,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/config/db';
 import { getCurrentUser } from '@/utils/auth';
 import '@/models/index.js';
+
 import User from '@/models/user.model';
 import Lead from '@/models/leads.model';
 import LeadTask from '@/models/task.model';
@@ -14,105 +16,159 @@ export async function GET(request) {
     try {
         await connectDB();
 
-        // ============================================================
-        // CURRENT USER
-        // ============================================================
-
         const user = await getCurrentUser(request);
 
         if (!user) {
             return NextResponse.json(
-                {
-                    success: false,
-                    message: 'User not found.',
-                },
-                {
-                    status: 401,
-                }
+                { success: false, message: 'User not found.' },
+                { status: 401 }
             );
         }
 
         const companyId = user.companyId;
         const userId = user._id;
 
-        // ============================================================
-        // GET USER ROLE
-        // ============================================================
-
         await user.populate({
             path: 'roleId',
             select: 'name isSystemRole permissions',
         });
 
-        // ============================================================
-        // ADMIN CHECK
-        // ============================================================
+        const isAdmin =
+            user.roleId?.isSystemRole === true &&
+            user.roleId?.name?.toLowerCase() === 'admin';
 
-        const isAdmin = user.roleId?.isSystemRole === true && user.roleId?.name?.toLowerCase() === 'admin';
+        // ------------------------------------------------------------
+        // DATE RANGE
+        // ------------------------------------------------------------
 
-        // ============================================================
-        // DASHBOARD VISIBILITY
-        // ============================================================
+        const { searchParams } = new URL(request.url);
+
+        const startDateParam = searchParams.get('startDate');
+        const endDateParam = searchParams.get('endDate');
+
+        let selectedDateFilter = {};
+
+        if (startDateParam || endDateParam) {
+            const startDate = startDateParam
+                ? new Date(startDateParam)
+                : null;
+
+            const endDate = endDateParam
+                ? new Date(endDateParam)
+                : null;
+
+            if (
+                (startDate && Number.isNaN(startDate.getTime())) ||
+                (endDate && Number.isNaN(endDate.getTime()))
+            ) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: 'Invalid date range.',
+                    },
+                    { status: 400 }
+                );
+            }
+
+            if (startDate && endDate && startDate > endDate) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: 'Start date cannot be after end date.',
+                    },
+                    { status: 400 }
+                );
+            }
+
+            selectedDateFilter = {
+                ...(startDate && { $gte: startDate }),
+                ...(endDate && { $lte: endDate }),
+            };
+        }
+
+        // ------------------------------------------------------------
+        // VISIBILITY FILTERS
+        // ------------------------------------------------------------
 
         const leadVisibilityFilter = isAdmin
-            ? {
-                  companyId,
-              }
+            ? { companyId }
             : {
-                  companyId,
-                  assignedTo: userId,
-              };
+                companyId,
+                assignedTo: userId,
+            };
 
         const taskVisibilityFilter = isAdmin
-            ? {
-                  companyId,
-              }
+            ? { companyId }
             : {
-                  companyId,
-                  $or: [
-                      {
-                          createdBy: userId,
-                      },
-                      {
-                          assignedTo: userId,
-                      },
-                  ],
-              };
+                companyId,
+                $or: [
+                    { createdBy: userId },
+                    { assignedTo: userId },
+                ],
+            };
 
         const callVisibilityFilter = isAdmin
-            ? {
-                  companyId,
-              }
+            ? { companyId }
             : {
-                  companyId,
-                  callerId: userId,
-              };
+                companyId,
+                callerId: userId,
+            };
 
-        // ============================================================
-        // TIME RANGES
-        // ============================================================
+        // ------------------------------------------------------------
+        // APPLY SELECTED DATE RANGE
+        // ------------------------------------------------------------
+
+        const leadDateFilter = {
+            ...leadVisibilityFilter,
+            ...(Object.keys(selectedDateFilter).length > 0 && {
+                createdAt: selectedDateFilter,
+            }),
+        };
+
+        const taskDateFilter = {
+            ...taskVisibilityFilter,
+            ...(Object.keys(selectedDateFilter).length > 0 && {
+                createdAt: selectedDateFilter,
+            }),
+        };
+
+        const callDateFilter = {
+            ...callVisibilityFilter,
+            ...(Object.keys(selectedDateFilter).length > 0 && {
+                calledAt: selectedDateFilter,
+            }),
+        };
+
+        // ------------------------------------------------------------
+        // STANDARD TIME RANGES
+        // ------------------------------------------------------------
 
         const now = new Date();
 
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startOfToday = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate()
+        );
 
-        const startOfWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        const startOfWeek = new Date(
+            now.getTime() - 7 * 24 * 60 * 60 * 1000
+        );
 
-        const startOfMonth = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        const startOfMonth = new Date(
+            now.getTime() - 30 * 24 * 60 * 60 * 1000
+        );
 
-        // ============================================================
+        // ------------------------------------------------------------
         // DASHBOARD DATA
-        // ============================================================
+        // ------------------------------------------------------------
 
         const [
             usersCount,
             leadsCount,
             tasksCount,
             callsTotal,
-
-            // Normal-user specific metric
             wonDealsCount,
-
             callsToday,
             callsWeek,
             callsMonth,
@@ -122,114 +178,105 @@ export async function GET(request) {
             recentLeads,
             recentTasks,
         ] = await Promise.all([
-            // ========================================================
-            // USERS
-            // ========================================================
-
+            // Total company users (not date-filtered)
             isAdmin
-                ? User.countDocuments({
-                      companyId,
-                  })
+                ? User.countDocuments({ companyId })
                 : Promise.resolve(0),
 
-            // ========================================================
-            // LEADS
-            // ========================================================
+            // Leads in selected date range
+            Lead.countDocuments(leadDateFilter),
 
-            Lead.countDocuments(leadVisibilityFilter),
+            // Tasks in selected date range
+            LeadTask.countDocuments(taskDateFilter),
 
-            // ========================================================
-            // TASKS
-            // ========================================================
+            // Calls in selected date range
+            Call.countDocuments(callDateFilter),
 
-            LeadTask.countDocuments(taskVisibilityFilter),
-
-            // ========================================================
-            // TOTAL CALLS
-            // ========================================================
-
-            Call.countDocuments(callVisibilityFilter),
-
-            // ========================================================
-            // WON DEALS
-            // ========================================================
-
+            // Won leads in selected date range
             Lead.countDocuments({
-                ...leadVisibilityFilter,
+                ...leadDateFilter,
                 stage: 'won',
             }),
 
-            // ========================================================
-            // CALLS TODAY
-            // ========================================================
-
+            // Calls today
             Call.countDocuments({
-                ...callVisibilityFilter,
+                ...callDateFilter,
                 calledAt: {
                     $gte: startOfToday,
+                    ...(Object.keys(selectedDateFilter).length > 0
+                        ? {
+                            ...(selectedDateFilter.$gte && {
+                                $gte: new Date(
+                                    Math.max(
+                                        startOfToday.getTime(),
+                                        selectedDateFilter.$gte.getTime()
+                                    )
+                                ),
+                            }),
+                            ...(selectedDateFilter.$lte && {
+                                $lte: selectedDateFilter.$lte,
+                            }),
+                        }
+                        : {}),
                 },
             }),
 
-            // ========================================================
-            // CALLS LAST 7 DAYS
-            // ========================================================
-
+            // Calls in the last 7 days
             Call.countDocuments({
-                ...callVisibilityFilter,
+                ...callDateFilter,
                 calledAt: {
-                    $gte: startOfWeek,
+                    $gte:
+                        selectedDateFilter.$gte &&
+                            selectedDateFilter.$gte > startOfWeek
+                            ? selectedDateFilter.$gte
+                            : startOfWeek,
+                    ...(selectedDateFilter.$lte && {
+                        $lte: selectedDateFilter.$lte,
+                    }),
                 },
             }),
 
-            // ========================================================
-            // CALLS LAST 30 DAYS
-            // ========================================================
-
+            // Calls in the last 30 days
             Call.countDocuments({
-                ...callVisibilityFilter,
+                ...callDateFilter,
                 calledAt: {
-                    $gte: startOfMonth,
+                    $gte:
+                        selectedDateFilter.$gte &&
+                            selectedDateFilter.$gte > startOfMonth
+                            ? selectedDateFilter.$gte
+                            : startOfMonth,
+                    ...(selectedDateFilter.$lte && {
+                        $lte: selectedDateFilter.$lte,
+                    }),
                 },
             }),
 
-            // ========================================================
-            // CALLS BY STATUS
-            // ========================================================
-
+            // Calls by status
             Call.aggregate([
                 {
-                    $match: callVisibilityFilter,
+                    $match: callDateFilter,
                 },
                 {
                     $group: {
                         _id: '$status',
-                        count: {
-                            $sum: 1,
-                        },
+                        count: { $sum: 1 },
                     },
                 },
             ]),
 
-            // ========================================================
-            // CALLS BY CALLER
-            // ========================================================
-
+            // Calls by caller
             Call.aggregate([
                 {
-                    $match: callVisibilityFilter,
+                    $match: callDateFilter,
                 },
                 {
                     $group: {
                         _id: '$callerId',
-                        count: {
-                            $sum: 1,
-                        },
+                        count: { $sum: 1 },
                     },
                 },
                 {
-                    $sort: {
-                        count: -1,
-                    },
+                    $sort: { count: -1 },
                 },
                 {
                     $limit: 5,
@@ -258,123 +305,81 @@ export async function GET(request) {
                 },
             ]),
 
-            // ========================================================
-            // RECENT CALLS
-            // ========================================================
-
-            Call.find(callVisibilityFilter)
-                .sort({
-                    calledAt: -1,
-                })
+            // Recent calls
+            Call.find(callDateFilter)
+                .sort({ calledAt: -1 })
                 .limit(5)
                 .populate('callerId', 'name email')
                 .populate('refId', 'name phone')
                 .lean(),
 
-            // ========================================================
-            // RECENT LEADS
-            // ========================================================
-
-            Lead.find(leadVisibilityFilter)
-                .sort({
-                    updatedAt: -1,
-                })
+            // Recent leads
+            Lead.find(leadDateFilter)
+                .sort({ updatedAt: -1 })
                 .limit(5)
                 .populate('assignedTo', 'name')
-                .select('name phone companyName stage status assignedTo updatedAt createdAt')
+                .select(
+                    'name phone companyName stage status assignedTo updatedAt createdAt'
+                )
                 .lean(),
 
-            // ========================================================
-            // RECENT TASKS
-            // ========================================================
-
-            LeadTask.find(taskVisibilityFilter)
-                .sort({
-                    updatedAt: -1,
-                })
+            // Recent tasks
+            LeadTask.find(taskDateFilter)
+                .sort({ updatedAt: -1 })
                 .limit(5)
                 .populate('assignedTo', 'name')
                 .populate('leadId', 'name phone')
                 .populate('createdBy', 'name')
-                .select('title status priority assignedTo leadId createdBy dueDate updatedAt createdAt')
+                .select(
+                    'title status priority assignedTo leadId createdBy dueDate updatedAt createdAt'
+                )
                 .lean(),
         ]);
 
-        // ============================================================
+        // ------------------------------------------------------------
         // CALL STATUS MAP
-        // ============================================================
+        // ------------------------------------------------------------
 
         const statusMap = callsByStatus.reduce((acc, item) => {
             acc[item._id] = item.count;
-
             return acc;
         }, {});
 
-        // ============================================================
+        // ------------------------------------------------------------
         // RESPONSE
-        // ============================================================
+        // ------------------------------------------------------------
 
         return NextResponse.json({
             success: true,
 
             data: {
-                // ====================================================
-                // ROLE
-                // ====================================================
-
                 isAdmin,
 
-                // ====================================================
-                // TOP STATS
-                // ====================================================
-
                 users: usersCount,
-
                 leads: leadsCount,
-
                 calls: callsTotal,
-
                 tasks: tasksCount,
-
                 wonDeals: wonDealsCount,
 
-                // ====================================================
-                // RECENT DATA
-                // ====================================================
-
                 recentLeads,
-
                 recentTasks,
-
-                // ====================================================
-                // CALL DETAILS
-                // ====================================================
 
                 callsDetail: {
                     total: callsTotal,
-
                     today: callsToday,
-
                     week: callsWeek,
-
                     month: callsMonth,
 
                     byStatus: {
                         initiated: statusMap.initiated || 0,
-
                         completed: statusMap.completed || 0,
-
                         missed: statusMap.missed || 0,
-
                         busy: statusMap.busy || 0,
-
                         no_answer: statusMap.no_answer || 0,
-
                         failed: statusMap.failed || 0,
                     },
 
                     byCaller: callsByCaller,
-
                     recent: recentCalls,
                 },
             },
@@ -385,12 +390,10 @@ export async function GET(request) {
         return NextResponse.json(
             {
                 success: false,
-
-                message: error.message || 'Failed to fetch dashboard data.',
+                message:
+                    error.message || 'Failed to fetch dashboard data.',
             },
-            {
-                status: 400,
-            }
+            { status: 400 }
         );
     }
 }

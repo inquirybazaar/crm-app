@@ -121,7 +121,7 @@ const columns = [
 export default function Leads() {
     const router = useRouter();
     const user = useSelector((state) => state.userAuth.user);
-    console.log(user)
+    // console.log(user)
     const canAccessLeads = hasPermission(user?.roleId, 'leads', 'access');
     const canAddLead = hasPermission(user?.roleId, 'leads', 'add');
     const canEditLead = hasPermission(user?.roleId, 'leads', 'edit');
@@ -344,7 +344,7 @@ export default function Leads() {
                             </div>
                         </div>
                         {/* ROW 2 — ADD + FILTER + MENU */}
-                        <div className="flex w-full items-center justify-evenly gap-2 sm:w-auto sm:justify-start sm:gap-3">
+                        <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:justify-start sm:gap-3">
                             {canAddLead && (
                                 <>
                                     {/* DESKTOP */}

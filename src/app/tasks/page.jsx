@@ -12,10 +12,10 @@ export default function page() {
         <div className="flex">
             <Sidebar />
 
-            <div className="flex-1 overflow-hidden md:overflow-visible">
+            <div className="flex-1">
                 <Navbar />
 
-                <main className="">
+                <main className="flex-1 overflow-hidden md:overflow-visible">
                     <Task />
                 </main>
                 <Stickyfooter />

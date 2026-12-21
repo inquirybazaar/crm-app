@@ -11,10 +11,10 @@ export default function Page() {
         <div className="flex">
             <Sidebar />
 
-            <div className="flex-1 overflow-hidden md:overflow-visible">
+            <div className="flex-1">
                 <Navbar />
 
-                <main>
+                <main className="flex-1 overflow-hidden md:overflow-visible">
                     <CreateInvoice />
                 </main>
 

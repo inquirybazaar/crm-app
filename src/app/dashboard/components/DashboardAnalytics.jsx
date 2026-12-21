@@ -1,784 +1,997 @@
-// src/app/dashboard/components/DashboardAnalytics.jsx
 
 'use client';
 
 import React from 'react';
+
+import {
+    Activity,
+    ArrowRight,
+    CalendarClock,
+    CheckCircle2,
+    CircleAlert,
+    Clock3,
+    Phone,
+    Users,
+    Video,
+    TrendingUp,
+    ListTodo,
+    Target,
+    Building2,
+    PhoneCall,
+    FileText,
+} from 'lucide-react';
+
 import Link from 'next/link';
 
-import { ArrowRight, CheckCircle2, Clock, Phone, TrendingUp, UserPlus, ClipboardList, AlertCircle, PhoneCall, Target, IndianRupee } from 'lucide-react';
-
 // ============================================================
-// HELPERS
+// CONSTANTS
 // ============================================================
 
-const formatLabel = (value) => {
-    if (!value) return '—';
+const PIPELINE_STAGES = [
+    { key: 'new', label: 'New', color: 'bg-blue-500' },
+    { key: 'contacted', label: 'Contacted', color: 'bg-cyan-500' },
+    { key: 'qualified', label: 'Qualified', color: 'bg-violet-500' },
+    { key: 'proposal_sent', label: 'Proposal Sent', color: 'bg-amber-500' },
+    { key: 'negotiation', label: 'Negotiation', color: 'bg-orange-500' },
+    { key: 'won', label: 'Won', color: 'bg-emerald-500' },
+    { key: 'lost', label: 'Lost', color: 'bg-red-500' },
+];
 
-    return value.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+const ACTIVITY_ICONS = {
+    task: ListTodo,
+    call: PhoneCall,
+    lead: Users,
 };
 
-const formatCurrency = (value) => {
-    const number = Number(value || 0);
+// ============================================================
+// FORMATTERS
+// ============================================================
 
-    if (number >= 10000000) {
-        return `₹${(number / 10000000).toFixed(1)}Cr`;
-    }
+const numberFormat = (value = 0) =>
+    new Intl.NumberFormat('en-IN').format(Number(value) || 0);
 
-    if (number >= 100000) {
-        return `₹${(number / 100000).toFixed(1)}L`;
-    }
+const currencyFormat = (value = 0) =>
+    new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        notation: 'compact',
+        maximumFractionDigits: 2,
+    }).format(Number(value) || 0);
 
-    if (number >= 1000) {
-        return `₹${(number / 1000).toFixed(1)}K`;
-    }
+const shortDate = (value) => {
+    if (!value) return '';
 
-    return `₹${number.toLocaleString('en-IN')}`;
-};
-
-const timeAgo = (date) => {
-    if (!date) return '';
-
-    const diff = Date.now() - new Date(date).getTime();
-
-    const minutes = Math.floor(diff / 60000);
-
-    if (minutes < 1) {
-        return 'just now';
-    }
-
-    if (minutes < 60) {
-        return `${minutes}m ago`;
-    }
-
-    const hours = Math.floor(minutes / 60);
-
-    if (hours < 24) {
-        return `${hours}h ago`;
-    }
-
-    const days = Math.floor(hours / 24);
-
-    if (days < 7) {
-        return `${days}d ago`;
-    }
-
-    return new Date(date).toLocaleDateString('en-IN', {
+    return new Date(value).toLocaleDateString('en-IN', {
         day: '2-digit',
         month: 'short',
     });
 };
 
-// ============================================================
-// STYLES
-// ============================================================
+const dateTime = (value) => {
+    if (!value) return '';
 
-const STAGE_STYLES = {
-    new: 'bg-cyan-500/10 text-cyan-600',
-
-    contacted: 'bg-yellow-500/10 text-yellow-600',
-
-    qualified: 'bg-violet-500/10 text-violet-600',
-
-    proposal_sent: 'bg-orange-500/10 text-orange-600',
-
-    negotiation: 'bg-pink-500/10 text-pink-600',
-
-    won: 'bg-green-500/10 text-green-600',
-
-    lost: 'bg-red-500/10 text-red-600',
+    return new Date(value).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
 };
 
-const STATUS_STYLES = {
-    pending: 'bg-yellow-500/10 text-yellow-600',
-
-    completed: 'bg-green-500/10 text-green-600',
-
-    cancelled: 'bg-red-500/10 text-red-600',
-};
-
-const ACTIVITY_STYLES = {
-    task: {
-        icon: ClipboardList,
-        className: 'bg-orange-500/10 text-orange-500',
-    },
-
-    call: {
-        icon: Phone,
-        className: 'bg-purple-500/10 text-purple-500',
-    },
-
-    lead: {
-        icon: UserPlus,
-        className: 'bg-blue-500/10 text-blue-500',
-    },
-};
+const titleCase = (value = '') =>
+    String(value)
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (char) => char.toUpperCase());
 
 // ============================================================
-// COMPONENT
+// MAIN COMPONENT
 // ============================================================
 
-export default function DashboardAnalytics({ analytics, loading }) {
-    if (loading) {
+export default function DashboardAnalytics({
+    analytics,
+    loading = false,
+}) {
+    const tasks = analytics?.tasks || {};
+    const leads = analytics?.leads || {};
+    const calls = analytics?.calls || {};
+
+    const todayFocus = analytics?.todayFocus || [];
+    const dailyCalls = analytics?.dailyCalls || calls?.daily || [];
+    const recentActivity = analytics?.recentActivity || [];
+    const recentLeads = analytics?.recentLeads || [];
+    const recentTasks = analytics?.recentTasks || [];
+    const employeePerformance = analytics?.employeePerformance || [];
+
+    const isAdmin = analytics?.isAdmin === true;
+
+    const totalTasks = Number(tasks.total || 0);
+    const completedTasks = Number(tasks.completed || 0);
+
+    const taskCompletion = totalTasks > 0
+        ? Math.round((completedTasks / totalTasks) * 100)
+        : 0;
+
+    const pipelineValues = leads.pipelineValues || analytics?.pipelineValues || {};
+
+    const maxPipelineValue = Math.max(
+        1,
+        ...PIPELINE_STAGES.map(
+            (stage) => Number(pipelineValues?.[stage.key]?.value || 0)
+        )
+    );
+
+    const sourceEntries = Object.entries(leads.sources || {})
+        .sort((a, b) => b[1] - a[1]);
+
+    const totalSources = sourceEntries.reduce(
+        (sum, [, value]) => sum + Number(value || 0),
+        0
+    );
+
+    const maxSource = Math.max(
+        1,
+        ...sourceEntries.map(([, value]) => Number(value || 0))
+    );
+
+    const maxCalls = Math.max(
+        1,
+        ...dailyCalls.map((item) => Number(item.total || 0))
+    );
+
+    if (loading && !analytics) {
         return <AnalyticsSkeleton />;
     }
 
-    if (!analytics) {
-        return null;
-    }
-
-    const tasks = analytics.tasks || {};
-
-    const leads = analytics.leads || {};
-
-    const calls = analytics.calls || {};
-
-    const recentActivity = analytics.recentActivity || [];
-
-    const recentLeads = analytics.recentLeads || [];
-
-    const recentTasks = analytics.recentTasks || [];
-    const employeePerformance = analytics.employeePerformance || [];
-    const pipeline = leads.pipeline || {};
-
-    const sources = leads.sources || {};
-
     return (
-        <div className="mt-6 space-y-6 sm:mt-8">
-            {/* ==================================================
-                TASK OVERVIEW
-            ================================================== */}
+        <div className="space-y-5 mt-5">
 
-            <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <MetricCard icon={ClipboardList} label="Pending Tasks" value={tasks.pending || 0} iconClass="text-orange-500" iconBg="bg-orange-500/10" />
+            {/* ================================================== */}
+            {/* TODAY'S FOCUS */}
+            {/* ================================================== */}
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                <Panel
+                    title="Today's Focus"
+                    subtitle={`${todayFocus.length} tasks need your attention`}
+                    icon={Target}
+                    action={
+                        <Link
+                            href="/tasks"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-500 hover:text-blue-600"
+                        >
+                            All tasks <ArrowRight size={14} />
+                        </Link>
+                    }
+                >
+                    <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
+                        <FocusCount
+                            label="Overdue"
+                            value={tasks.overdue || 0}
+                            color="text-red-500"
+                            bg="bg-red-500/10"
+                        />
 
-                <MetricCard icon={CheckCircle2} label="Completed" value={tasks.completed || 0} iconClass="text-green-500" iconBg="bg-green-500/10" />
+                        <FocusCount
+                            label="Due Today"
+                            value={tasks.dueToday || 0}
+                            color="text-amber-500"
+                            bg="bg-amber-500/10"
+                        />
 
-                <MetricCard icon={AlertCircle} label="Overdue" value={tasks.overdue || 0} iconClass="text-red-500" iconBg="bg-red-500/10" />
-
-                <MetricCard icon={Clock} label="Due Today" value={tasks.dueToday || 0} iconClass="text-blue-500" iconBg="bg-blue-500/10" />
-            </section>
-
-            {/* ==================================================
-                LEAD PIPELINE + TASK DETAILS
-            ================================================== */}
-
-            {/* ==================================================
-    EMPLOYEE PERFORMANCE
-================================================== */}
-
-            {analytics.isAdmin && (
-                <section className="bg-app border-app overflow-hidden rounded-2xl border">
-                    <div className="border-app flex items-center justify-between border-b p-4 sm:p-6">
-                        <div>
-                            <h3 className="text-sm font-semibold sm:text-base">
-                                Employee Performance
-                            </h3>
-
-                            <p className="mt-1 text-[11px] opacity-60 sm:text-xs">
-                                Team activity and performance overview
-                            </p>
-                        </div>
-
-                        <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-500">
-                            {employeePerformance.length} Employees
-                        </span>
+                        <FocusCount
+                            label="Completed"
+                            value={tasks.completed || 0}
+                            color="text-emerald-500"
+                            bg="bg-emerald-500/10"
+                        />
                     </div>
 
-                    {employeePerformance.length === 0 ? (
+                    {todayFocus.length === 0 ? (
                         <EmptyState
-                            label="No employees found"
-                            hint="Employee performance will appear here."
+                            icon={CheckCircle2}
+                            title="You're all caught up"
+                            description="No overdue or due-today tasks right now."
                         />
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[850px] text-left text-xs">
-                                <thead className="bg-surface">
-                                    <tr>
-                                        <th className="px-5 py-4 font-semibold">Employee</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Leads</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Won</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Lost</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Total Deal Value</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Won Value</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Pending Tasks</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Completed Tasks</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Calls</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Mettings</th>
-                                        <th className="px-4 py-4 text-center font-semibold">Status</th>
-                                    </tr>
-                                </thead>
+                        <div className="divide-y divide-app">
+                            {todayFocus.slice(0, 5).map((task) => (
+                                <div
+                                    key={task._id}
+                                    className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                >
+                                    <div className="flex min-w-0 items-start gap-3">
+                                        <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${task.isOverdue
+                                            ? 'bg-red-500/10 text-red-500'
+                                            : 'bg-amber-500/10 text-amber-500'
+                                            }`}>
+                                            <ListTodo size={17} />
+                                        </div>
 
-                                <tbody>
-                                    {employeePerformance.map((employee) => (
-                                        <tr
-                                            key={employee._id}
-                                            className="border-app border-t transition hover:bg-surface"
-                                        >
-                                            <td className="px-5 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-xs font-bold text-blue-500">
-                                                        {(employee.name || 'U')
-                                                            .split(' ')
-                                                            .map((word) => word[0])
-                                                            .slice(0, 2)
-                                                            .join('')
-                                                            .toUpperCase()}
-                                                    </div>
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-semibold text-app">
+                                                {task.title}
+                                            </p>
 
-                                                    <div className="min-w-0">
-                                                        <p className="font-semibold">{employee.name || '-'}</p>
-                                                        <p className="mt-0.5 text-[10px] opacity-50">
-                                                            {employee.email || '-'}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </td>
+                                            <p className="mt-1 truncate text-xs text-muted">
+                                                {task.lead?.name ||
+                                                    task.lead?.companyName ||
+                                                    'No linked lead'}
+                                                {task.assignedTo?.name
+                                                    ? ` · ${task.assignedTo.name}`
+                                                    : ''}
+                                            </p>
 
-                                            <td className="px-4 py-4 text-center font-semibold">
-                                                {employee.totalLeads || 0}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-center font-semibold text-green-500">
-                                                {employee.wonLeads || 0}
-                                            </td>
-
-
-
-                                            <td className="px-4 py-4 text-center font-semibold">
-                                                {formatCurrency(employee.totalDealValue)}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-center font-semibold text-green-500">
-                                                {formatCurrency(employee.wonDealValue)}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-center font-semibold text-red-500">
-                                                {formatCurrency(employee.lostDealValue)}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-center">
-                                                {employee.pendingTasks || 0}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-center font-semibold text-green-500">
-                                                {employee.completedTasks || 0}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-center">
-                                                {employee.totalCalls || 0}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-center">
-                                                {employee.totalMeetings || 0}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-center">
-                                                <span
-                                                    className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${employee.status === 'active'
-                                                        ? 'bg-green-500/10 text-green-500'
-                                                        : 'bg-red-500/10 text-red-500'
-                                                        }`}
-                                                >
-                                                    {formatLabel(employee.status)}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </section>
-            )}
-
-            <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {/* ==================================================
-                    LEAD PIPELINE
-                ================================================== */}
-
-                <div className="bg-app border-app rounded-2xl border p-4 sm:p-6">
-                    <div className="mb-5 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-500/10 text-green-500">
-                                <TrendingUp size={18} />
-                            </div>
-
-                            <div>
-                                <h3 className="text-sm font-semibold sm:text-base">Lead Pipeline</h3>
-
-                                <p className="text-[11px] opacity-60 sm:text-xs">Leads by stage</p>
-                            </div>
-                        </div>
-
-                        <Link href="/leads" className="text-muted hover-app flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium">
-                            View all
-                            <ArrowRight size={13} />
-                        </Link>
-                    </div>
-
-                    <div className="space-y-3">
-                        {Object.entries(pipeline).map(([stage, count]) => {
-                            const total = leads.total || 0;
-
-                            const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
-
-                            return (
-                                <div key={stage} className="space-y-1.5">
-                                    <div className="flex items-center justify-between">
-                                        <span
-                                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_STYLES[stage] || 'bg-gray-500/10 text-gray-600'
-                                                }`}
-                                        >
-                                            {formatLabel(stage)}
-                                        </span>
-
-                                        <span className="text-xs font-semibold">{count}</span>
+                                            <p className="mt-1 text-xs text-muted">
+                                                Due: {dateTime(task.dueDate)}
+                                            </p>
+                                        </div>
                                     </div>
 
-                                    <div className="bg-surface h-1.5 overflow-hidden rounded-full">
+                                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${task.isOverdue
+                                        ? 'bg-red-500/10 text-red-500'
+                                        : 'bg-amber-500/10 text-amber-500'
+                                        }`}>
+                                        {task.isOverdue ? 'Overdue' : 'Due today'}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </Panel>
+
+                {/* TASK OVERVIEW */}
+                <Panel
+                    title="Tasks This Week"
+                    subtitle={`${numberFormat(totalTasks)} total tasks`}
+                    icon={CalendarClock}
+                    action={
+                        <Link
+                            href="/tasks"
+                            className="text-xs font-semibold text-blue-500 hover:text-blue-600"
+                        >
+                            View tasks
+                        </Link>
+                    }
+                >
+                    <div className="flex flex-col items-center gap-5 sm:flex-row">
+                        <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
+                            <svg
+                                viewBox="0 0 120 120"
+                                className="h-full w-full -rotate-90"
+                            >
+                                <circle
+                                    cx="60"
+                                    cy="60"
+                                    r="48"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="10"
+                                    className="text-app"
+                                />
+
+                                <circle
+                                    cx="60"
+                                    cy="60"
+                                    r="48"
+                                    fill="none"
+                                    stroke="#10b981"
+                                    strokeWidth="10"
+                                    strokeLinecap="round"
+                                    strokeDasharray={`${taskCompletion * 3.016} 301.6`}
+                                />
+                            </svg>
+
+                            <div className="absolute text-center">
+                                <p className="text-3xl font-bold text-app">
+                                    {taskCompletion}%
+                                </p>
+                                <p className="text-[10px] text-muted">
+                                    Completed
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="grid w-full grid-cols-2 gap-4">
+                            <TaskMetric
+                                label="Completed"
+                                value={tasks.completed || 0}
+                                color="bg-emerald-500"
+                            />
+
+                            <TaskMetric
+                                label="Pending"
+                                value={tasks.pending || 0}
+                                color="bg-blue-500"
+                            />
+
+                            <TaskMetric
+                                label="Due Today"
+                                value={tasks.dueToday || 0}
+                                color="bg-amber-500"
+                            />
+
+                            <TaskMetric
+                                label="Overdue"
+                                value={tasks.overdue || 0}
+                                color="bg-red-500"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="mt-5 border-t border-app pt-4">
+                        <div className="flex items-center justify-between text-xs text-muted">
+                            <span>{completedTasks} of {totalTasks} tasks completed</span>
+                            <span>{tasks.cancelled || 0} cancelled</span>
+                        </div>
+
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-app">
+                            <div
+                                className="h-full rounded-full bg-emerald-500"
+                                style={{
+                                    width: `${taskCompletion}%`,
+                                }}
+                            />
+                        </div>
+                    </div>
+                </Panel>
+            </div>
+
+            {/* ================================================== */}
+            {/* PIPELINE + TASK OVERVIEW */}
+            {/* ================================================== */}
+
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                {/* PIPELINE */}
+                <Panel
+                    title="Lead Pipeline"
+                    subtitle={`${numberFormat(leads.total || 0)} leads in your pipeline`}
+                    icon={TrendingUp}
+                    action={
+                        <Link
+                            href="/leads"
+                            className="text-xs font-semibold text-blue-500 hover:text-blue-600"
+                        >
+                            View leads
+                        </Link>
+                    }
+                >
+                    <div className="space-y-4">
+                        {PIPELINE_STAGES.map((stage) => {
+                            const item = pipelineValues?.[stage.key] || {};
+
+                            const count = Number(
+                                item.count ?? leads.pipeline?.[stage.key] ?? 0
+                            );
+
+                            const value = Number(item.value || 0);
+
+                            const width = Math.min(
+                                100,
+                                (value / maxPipelineValue) * 100
+                            );
+
+                            return (
+                                <div key={stage.key}>
+                                    <div className="mb-1.5 flex items-center justify-between gap-3">
+                                        <div className="flex min-w-0 items-center gap-2">
+                                            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${stage.color}`} />
+                                            <span className="truncate text-sm font-medium text-app">
+                                                {stage.label}
+                                            </span>
+                                            <span className="text-xs text-muted">
+                                                {count}
+                                            </span>
+                                        </div>
+
+                                        <span className="shrink-0 text-xs font-semibold text-app">
+                                            {currencyFormat(value)}
+                                        </span>
+                                    </div>
+
+                                    <div className="h-2 overflow-hidden rounded-full bg-app">
                                         <div
-                                            className="h-full rounded-full bg-current opacity-60 transition-all"
-                                            style={{
-                                                width: `${percentage}%`,
-                                            }}
+                                            className={`h-full rounded-full transition-all ${stage.color}`}
+                                            style={{ width: `${width}%` }}
                                         />
                                     </div>
                                 </div>
                             );
                         })}
                     </div>
-                </div>
 
-                {/* ==================================================
-                    TASK OVERVIEW
-                ================================================== */}
+                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-app pt-4">
+                        <SmallMetric
+                            label="Open Pipeline"
+                            value={currencyFormat(leads.dealValue?.openPipeline || 0)}
+                        />
 
-                <div className="bg-app border-app rounded-2xl border p-4 sm:p-6">
-                    <div className="mb-5 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/10 text-orange-500">
-                                <ClipboardList size={18} />
-                            </div>
-
-                            <div>
-                                <h3 className="text-sm font-semibold sm:text-base">Task Overview</h3>
-
-                                <p className="text-[11px] opacity-60 sm:text-xs">Current task status</p>
-                            </div>
-                        </div>
-
-                        <Link href="/tasks" className="text-muted hover-app flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium">
-                            View all
-                            <ArrowRight size={13} />
-                        </Link>
+                        <SmallMetric
+                            label="Conversion Rate"
+                            value={`${leads.conversionRate || 0}%`}
+                        />
                     </div>
+                </Panel>
 
-                    <div className="grid grid-cols-2 gap-3">
-                        <SmallStat label="Total" value={tasks.total || 0} />
-
-                        <SmallStat label="Pending" value={tasks.pending || 0} />
-
-                        <SmallStat label="Completed" value={tasks.completed || 0} />
-
-                        <SmallStat label="Cancelled" value={tasks.cancelled || 0} />
-
-                        <SmallStat label="Overdue" value={tasks.overdue || 0} danger />
-
-                        <SmallStat label="This Week" value={tasks.dueThisWeek || 0} />
-                    </div>
-                </div>
-            </section>
-
-            {/* ==================================================
-                CALLS + DEAL VALUE
-            ================================================== */}
-
-            <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {/* ==================================================
-                    CALL ACTIVITY
-                ================================================== */}
-
-                <div className="bg-app border-app rounded-2xl border p-4 sm:p-6">
-                    <div className="mb-5 flex items-center gap-2">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500/10 text-purple-500">
-                            <PhoneCall size={18} />
-                        </div>
-
-                        <div>
-                            <h3 className="text-sm font-semibold sm:text-base">Call Activity</h3>
-
-                            <p className="text-[11px] opacity-60 sm:text-xs">Your call activity</p>
-                        </div>
-                        <Link
-                            href="/call-logs"
-                            className="text-muted hover-app mr-0.5 ml-auto flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium"
-                        >
-                            View all
-                            <ArrowRight size={13} />
-                        </Link>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <SmallStat label="Today" value={calls.today || 0} />
-
-                        <SmallStat label="This Week" value={calls.week || 0} />
-
-                        <SmallStat label="This Month" value={calls.month || 0} />
-
-                        <SmallStat label="Connected" value={`${calls.connectionRate || 0}%`} />
-                    </div>
-
-                    <div className="mt-5 space-y-2">
-                        {Object.entries(calls.byStatus || {}).map(([status, count]) => (
-                            <div key={status} className="flex items-center justify-between text-xs">
-                                <span className="opacity-60">{formatLabel(status)}</span>
-
-                                <span className="font-semibold">{count}</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* ==================================================
-                    DEAL VALUE
-                ================================================== */}
-
-                <div className="bg-app border-app rounded-2xl border p-4 sm:p-6">
-                    <div className="mb-5 flex items-center gap-2">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-500/10 text-green-500">
-                            <IndianRupee size={18} />
-                        </div>
-
-                        <div>
-                            <h3 className="text-sm font-semibold sm:text-base">Deal Value</h3>
-
-                            <p className="text-[11px] opacity-60 sm:text-xs">Current pipeline value</p>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <ValueCard label="Pipeline" value={formatCurrency(leads.dealValue?.openPipeline)} />
-
-                        <ValueCard label="Won" value={formatCurrency(leads.dealValue?.won)} />
-
-                        <ValueCard label="Total" value={formatCurrency(leads.dealValue?.total)} />
-                    </div>
-
-                    <div className="mt-5 rounded-xl border border-transparent bg-green-500/5 p-4">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <Target size={16} className="text-green-500" />
-
-                                <span className="text-xs opacity-70">Lead Conversion</span>
-                            </div>
-
-                            <span className="text-lg font-bold">{leads.conversionRate || 0}%</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* ==================================================
-                RECENT ACTIVITY + SOURCES
-            ================================================== */}
-
-            <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {/* ==================================================
-                    RECENT ACTIVITY
-                ================================================== */}
-
-                <div className="bg-app border-app rounded-2xl border p-4 sm:p-6">
-                    <div className="mb-5 flex items-center gap-2">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500">
-                            <Clock size={18} />
-                        </div>
-
-                        <div>
-                            <h3 className="text-sm font-semibold sm:text-base">Recent Activity</h3>
-
-                            <p className="text-[11px] opacity-60 sm:text-xs">Latest activity</p>
-                        </div>
-                    </div>
-
-                    {recentActivity.length === 0 ? (
-                        <EmptyState label="No recent activity" hint="Activity will appear here." />
+                {/* LEAD SOURCES */}
+                <Panel
+                    title="Lead Sources"
+                    subtitle={`${numberFormat(totalSources)} leads by source`}
+                    icon={Building2}
+                >
+                    {sourceEntries.length === 0 ? (
+                        <EmptyState
+                            icon={Users}
+                            title="No lead sources found"
+                            description="Lead source statistics will appear here."
+                        />
                     ) : (
-                        <div className="space-y-3">
-                            {recentActivity.map((activity) => {
-                                const config = ACTIVITY_STYLES[activity.type] || ACTIVITY_STYLES.lead;
+                        <div className="space-y-5">
+                            {sourceEntries.slice(0, 7).map(([source, value], index) => {
+                                const count = Number(value || 0);
+                                const percentage = totalSources > 0
+                                    ? Math.round((count / totalSources) * 100)
+                                    : 0;
 
-                                const Icon = config.icon;
-
-                                return (
-                                    <div key={activity.id} className="flex items-center gap-3">
-                                        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${config.className}`}>
-                                            <Icon size={15} />
-                                        </div>
-
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium">{activity.action}</p>
-
-                                            <p className="truncate text-[11px] opacity-60">{activity.title}</p>
-                                        </div>
-
-                                        <span className="shrink-0 text-[10px] opacity-50">{timeAgo(activity.date)}</span>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-
-                {/* ==================================================
-                    LEAD SOURCES
-                ================================================== */}
-
-                <div className="bg-app border-app rounded-2xl border p-4 sm:p-6">
-                    <div className="mb-5 flex items-center gap-2">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500">
-                            <UserPlus size={18} />
-                        </div>
-
-                        <div>
-                            <h3 className="text-sm font-semibold sm:text-base">Lead Sources</h3>
-
-                            <p className="text-[11px] opacity-60 sm:text-xs">Where your leads come from</p>
-                        </div>
-                    </div>
-
-                    <div className="space-y-3">
-                        {Object.entries(sources).length === 0 ? (
-                            <EmptyState label="No source data" hint="Lead sources will appear here." />
-                        ) : (
-                            Object.entries(sources).map(([source, count]) => {
-                                const total = leads.total || 0;
-
-                                const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
+                                const colors = [
+                                    'bg-blue-500',
+                                    'bg-violet-500',
+                                    'bg-emerald-500',
+                                    'bg-amber-500',
+                                    'bg-cyan-500',
+                                    'bg-pink-500',
+                                    'bg-orange-500',
+                                ];
 
                                 return (
-                                    <div key={source} className="space-y-1">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs">{formatLabel(source)}</span>
+                                    <div key={source}>
+                                        <div className="mb-2 flex items-center justify-between gap-3">
+                                            <span className="truncate text-sm font-medium text-app">
+                                                {titleCase(source)}
+                                            </span>
 
-                                            <span className="text-xs font-semibold">{count}</span>
+                                            <span className="shrink-0 text-xs text-muted">
+                                                {count} · {percentage}%
+                                            </span>
                                         </div>
 
-                                        <div className="bg-surface h-1.5 overflow-hidden rounded-full">
+                                        <div className="h-2.5 overflow-hidden rounded-full bg-app">
                                             <div
-                                                className="h-full rounded-full bg-blue-500"
+                                                className={`h-full rounded-full ${colors[index % colors.length]}`}
                                                 style={{
-                                                    width: `${percentage}%`,
+                                                    width: `${(count / maxSource) * 100}%`,
                                                 }}
                                             />
                                         </div>
                                     </div>
                                 );
-                            })
+                            })}
+                        </div>
+                    )}
+                </Panel>
+            </div>
+
+            {/* ================================================== */}
+            {/* CALL ACTIVITY + LEAD SOURCES */}
+            {/* ================================================== */}
+
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                {/* CALL GRAPH */}
+                <Panel
+                    title="Call Activity"
+                    subtitle={`${numberFormat(calls.total || 0)} calls in selected date range`}
+                    icon={Phone}
+                >
+                    <div className="mb-5 grid grid-cols-3 gap-3">
+                        <SmallMetric
+                            label="Today"
+                            value={numberFormat(calls.today || 0)}
+                        />
+
+                        <SmallMetric
+                            label="This Week"
+                            value={numberFormat(calls.week || 0)}
+                        />
+
+                        <SmallMetric
+                            label="Connected"
+                            value={`${calls.connectionRate || 0}%`}
+                        />
+                    </div>
+
+                    {dailyCalls.length === 0 ? (
+                        <EmptyState
+                            icon={Phone}
+                            title="No call activity"
+                            description="Call activity will appear here when calls are recorded."
+                        />
+                    ) : (
+                        <>
+                            <div className="flex h-44 items-end gap-2 border-b border-app pb-2 sm:gap-3">
+                                {dailyCalls.map((item) => {
+                                    const height = Math.max(
+                                        4,
+                                        (Number(item.total || 0) / maxCalls) * 100
+                                    );
+
+                                    const connectedHeight =
+                                        item.total > 0
+                                            ? (Number(item.connected || 0) /
+                                                Number(item.total)) * height
+                                            : 0;
+
+                                    return (
+                                        <div
+                                            key={item.date}
+                                            className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                                        >
+                                            <span className="text-[10px] font-semibold text-app">
+                                                {item.total}
+                                            </span>
+
+                                            <div
+                                                className="relative flex w-full max-w-10 flex-col justify-end overflow-hidden rounded-t-md bg-blue-500/15"
+                                                style={{
+                                                    height: `${height}%`,
+                                                }}
+                                                title={`${item.total} calls, ${item.connected} connected`}
+                                            >
+                                                <div
+                                                    className="w-full rounded-t-sm bg-blue-500"
+                                                    style={{
+                                                        height: `${item.total > 0
+                                                            ? (connectedHeight / height) * 100
+                                                            : 0}%`,
+                                                    }}
+                                                />
+                                            </div>
+
+                                            <span className="whitespace-nowrap text-[10px] text-muted">
+                                                {shortDate(item.date)}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap items-center gap-4">
+                                <Legend color="bg-blue-500" label="Connected" />
+                                <Legend color="bg-blue-500/15" label="Not connected" />
+                            </div>
+                        </>
+                    )}
+
+                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-app pt-4">
+                        <SmallMetric
+                            label="Connected"
+                            value={numberFormat(calls.byStatus?.completed || 0)}
+                        />
+                        <SmallMetric
+                            label="Not Connected"
+                            value={numberFormat(
+                                (calls.total || 0) -
+                                (calls.byStatus?.completed || 0)
+                            )}
+                        />
+                    </div>
+                </Panel>
+
+                {/* ================================================== */}
+                {/* RECENT ACTIVITY */}
+                {/* ================================================== */}
+                <Panel
+                    title="Recent Activity"
+                    subtitle="Latest updates across your CRM"
+                    icon={Activity}
+                >
+                    {recentActivity.length === 0 ? (
+                        <EmptyState
+                            icon={Activity}
+                            title="No recent activity"
+                            description="Your recent CRM activity will appear here."
+                        />
+                    ) : (
+                        <div className="space-y-4">
+                            {recentActivity.slice(0, 8).map((activity) => {
+                                const Icon =
+                                    ACTIVITY_ICONS[activity.type] || Activity;
+
+                                return (
+                                    <div
+                                        key={activity.id}
+                                        className="flex items-start gap-3"
+                                    >
+                                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
+                                            <Icon size={17} />
+                                        </div>
+
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-semibold text-app">
+                                                {activity.action}
+                                            </p>
+
+                                            <p className="mt-0.5 truncate text-xs text-muted">
+                                                {activity.title}
+                                            </p>
+                                        </div>
+
+                                        <span className="shrink-0 text-[10px] text-muted">
+                                            {dateTime(activity.date)}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </Panel>
+            </div>
+
+            {/* ================================================== */}
+            {/* TEAM PERFORMANCE */}
+            {/* ================================================== */}
+
+            {isAdmin && (
+                <Panel
+                    title="Team Performance"
+                    subtitle={`${employeePerformance.length} team members`}
+                    icon={Users}
+                    action={
+                        <Link
+                            href="/team"
+                            className="text-xs font-semibold text-blue-500 hover:text-blue-600"
+                        >
+                            View team
+                        </Link>
+                    }
+                >
+                    {employeePerformance.length === 0 ? (
+                        <EmptyState
+                            icon={Users}
+                            title="No team performance data"
+                            description="Employee performance will appear here."
+                        />
+                    ) : (
+                        <>
+                            {/* MOBILE CARDS */}
+
+                            <div className="space-y-3 md:hidden">
+                                {employeePerformance.map((employee) => (
+                                    <div
+                                        key={employee._id}
+                                        className="rounded-xl border border-app p-4"
+                                    >
+                                        <div className="flex items-center justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-semibold text-app">
+                                                    {employee.name}
+                                                </p>
+                                                <p className="mt-1 truncate text-xs text-muted">
+                                                    {employee.email}
+                                                </p>
+                                            </div>
+
+                                            <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${employee.status === 'active'
+                                                ? 'bg-emerald-500/10 text-emerald-500'
+                                                : 'bg-slate-500/10 text-muted'
+                                                }`}>
+                                                {titleCase(employee.status)}
+                                            </span>
+                                        </div>
+
+                                        <div className="mt-4 grid grid-cols-2 gap-3">
+                                            <SmallMetric
+                                                label="Leads"
+                                                value={employee.totalLeads || 0}
+                                            />
+                                            <SmallMetric
+                                                label="Win Rate"
+                                                value={`${employee.winRate || 0}%`}
+                                            />
+                                            <SmallMetric
+                                                label="Won Value"
+                                                value={currencyFormat(employee.wonDealValue || 0)}
+                                            />
+                                            <SmallMetric
+                                                label="Calls"
+                                                value={employee.totalCalls || 0}
+                                            />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* DESKTOP TABLE */}
+
+                            <div className="hidden overflow-x-auto md:block">
+                                <table className="w-full min-w-[750px] text-left">
+                                    <thead>
+                                        <tr className="border-b border-app text-xs text-muted">
+                                            <th className="px-3 py-3 font-medium">Employee</th>
+                                            <th className="px-3 py-3 font-medium">Leads</th>
+                                            <th className="px-3 py-3 font-medium">Won / Lost</th>
+                                            <th className="px-3 py-3 font-medium">Win Rate</th>
+                                            <th className="px-3 py-3 font-medium">Won Value</th>
+                                            <th className="px-3 py-3 font-medium">Calls</th>
+                                            <th className="px-3 py-3 font-medium">Tasks Done</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        {employeePerformance.map((employee) => (
+                                            <tr
+                                                key={employee._id}
+                                                className="border-b border-app last:border-0"
+                                            >
+                                                <td className="px-3 py-4">
+                                                    <p className="text-sm font-semibold text-app">
+                                                        {employee.name}
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-muted">
+                                                        {employee.email}
+                                                    </p>
+                                                </td>
+
+                                                <td className="px-3 py-4 text-sm text-app">
+                                                    {numberFormat(employee.totalLeads || 0)}
+                                                </td>
+
+                                                <td className="px-3 py-4 text-sm text-app">
+                                                    {employee.wonLeads || 0} / {employee.lostLeads || 0}
+                                                </td>
+
+                                                <td className="px-3 py-4">
+                                                    <span className="text-sm font-semibold text-emerald-500">
+                                                        {employee.winRate || 0}%
+                                                    </span>
+                                                </td>
+
+                                                <td className="px-3 py-4 text-sm font-semibold text-app">
+                                                    {currencyFormat(employee.wonDealValue || 0)}
+                                                </td>
+
+                                                <td className="px-3 py-4 text-sm text-app">
+                                                    {numberFormat(employee.totalCalls || 0)}
+                                                </td>
+
+                                                <td className="px-3 py-4 text-sm text-app">
+                                                    {numberFormat(employee.completedTasks || 0)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
+                    )}
+                </Panel>
+            )}
+
+
+
+            {/* ================================================== */}
+            {/* RECENT LEADS + TASKS */}
+            {/* ================================================== */}
+
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+
+                <Panel
+                    title="Recent Leads"
+                    subtitle="Recently updated leads"
+                    icon={Users}
+                    action={
+                        <Link
+                            href="/leads"
+                            className="text-xs font-semibold text-blue-500 hover:text-blue-600"
+                        >
+                            View all
+                        </Link>
+                    }
+                >
+                    {recentLeads.length === 0 ? (
+                        <EmptyState
+                            icon={Users}
+                            title="No recent leads"
+                            description="Your latest leads will appear here."
+                        />
+                    ) : (
+                        <div className="divide-y divide-app">
+                            {recentLeads.map((lead) => (
+                                <div
+                                    key={lead._id}
+                                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-semibold text-app">
+                                            {lead.name}
+                                        </p>
+                                        <p className="mt-1 truncate text-xs text-muted">
+                                            {lead.companyName || lead.phone || 'No company'}
+                                        </p>
+                                        <p className="mt-1 text-[10px] text-muted">
+                                            {lead.source || 'Unknown source'}
+                                        </p>
+                                    </div>
+
+                                    <div className="shrink-0 text-right">
+                                        <span className="rounded-full bg-blue-500/10 px-2.5 py-1 text-[10px] font-semibold text-blue-500">
+                                            {titleCase(lead.stage)}
+                                        </span>
+                                        <p className="mt-2 text-xs font-semibold text-app">
+                                            {currencyFormat(lead.dealValue || 0)}
+                                        </p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </Panel>
+
+                <Panel
+                    title="Recent Tasks"
+                    subtitle="Latest task updates"
+                    icon={ListTodo}
+                    action={
+                        <Link
+                            href="/tasks"
+                            className="text-xs font-semibold text-blue-500 hover:text-blue-600"
+                        >
+                            View all
+                        </Link>
+                    }
+                >
+                    {recentTasks.length === 0 ? (
+                        <EmptyState
+                            icon={ListTodo}
+                            title="No recent tasks"
+                            description="Your latest tasks will appear here."
+                        />
+                    ) : (
+                        <div className="divide-y divide-app">
+                            {recentTasks.map((task) => (
+                                <div
+                                    key={task._id}
+                                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-semibold text-app">
+                                            {task.title}
+                                        </p>
+                                        <p className="mt-1 truncate text-xs text-muted">
+                                            {task.leadId?.name || 'No linked lead'}
+                                        </p>
+                                        <p className="mt-1 text-[10px] text-muted">
+                                            Due: {shortDate(task.dueDate)}
+                                        </p>
+                                    </div>
+
+                                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${task.status === 'completed'
+                                        ? 'bg-emerald-500/10 text-emerald-500'
+                                        : task.status === 'cancelled'
+                                            ? 'bg-slate-500/10 text-muted'
+                                            : 'bg-amber-500/10 text-amber-500'
+                                        }`}>
+                                        {titleCase(task.status)}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </Panel>
+            </div>
+        </div>
+    );
+}
+
+// ============================================================
+// PANEL
+// ============================================================
+
+function Panel({
+    title,
+    subtitle,
+    icon: Icon,
+    action,
+    children,
+}) {
+    return (
+        <section className="min-w-0 rounded-2xl border border-app bg-surface p-4 shadow-sm sm:p-5">
+            <div className="mb-5 flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                    {Icon && (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-app text-muted">
+                            <Icon size={19} />
+                        </div>
+                    )}
+
+                    <div className="min-w-0">
+                        <h3 className="text-base font-bold text-app">
+                            {title}
+                        </h3>
+
+                        {subtitle && (
+                            <p className="mt-1 text-xs text-muted">
+                                {subtitle}
+                            </p>
                         )}
                     </div>
                 </div>
-            </section>
 
-            {/* ==================================================
-                RECENT LEADS + TASKS
-            ================================================== */}
+                {action && (
+                    <div className="shrink-0">
+                        {action}
+                    </div>
+                )}
+            </div>
 
-            <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <RecentLeads leads={recentLeads} />
+            {children}
+        </section>
+    );
+}
 
-                <RecentTasks tasks={recentTasks} />
-            </section>
+// ============================================================
+// FOCUS COUNT
+// ============================================================
+
+function FocusCount({ label, value, color, bg }) {
+    return (
+        <div className={`rounded-xl p-3 ${bg}`}>
+            <p className={`text-xl font-bold ${color}`}>
+                {numberFormat(value)}
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-muted">
+                {label}
+            </p>
         </div>
     );
 }
 
 // ============================================================
-// METRIC CARD
+// SMALL METRIC
 // ============================================================
 
-function MetricCard({ icon: Icon, label, value, iconClass, iconBg }) {
+function SmallMetric({ label, value }) {
     return (
-        <div className="bg-app border-app rounded-xl border p-3 sm:p-4">
-            <div className="flex items-center gap-3">
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconBg}`}>
-                    <Icon size={17} className={iconClass} />
-                </div>
+        <div className="min-w-0">
+            <p className="truncate text-xs text-muted">
+                {label}
+            </p>
+            <p className="mt-1 break-words text-base font-bold text-app">
+                {value}
+            </p>
+        </div>
+    );
+}
 
-                <div className="min-w-0">
-                    <p className="truncate text-[11px] opacity-60">{label}</p>
+// ============================================================
+// TASK METRIC
+// ============================================================
 
-                    <p className="text-xl font-bold">{value}</p>
-                </div>
+function TaskMetric({ label, value, color }) {
+    return (
+        <div className="flex items-center gap-2">
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`} />
+
+            <div className="min-w-0">
+                <p className="text-base font-bold text-app">
+                    {numberFormat(value)}
+                </p>
+                <p className="truncate text-xs text-muted">
+                    {label}
+                </p>
             </div>
         </div>
     );
 }
 
 // ============================================================
-// SMALL STAT
+// LEGEND
 // ============================================================
 
-function SmallStat({ label, value, danger = false }) {
+function Legend({ color, label }) {
     return (
-        <div className="border-app rounded-xl border p-3">
-            <p className="text-[11px] opacity-60">{label}</p>
-
-            <p className={`mt-1 text-lg font-bold ${danger ? 'text-red-500' : ''}`}>{value}</p>
-        </div>
-    );
-}
-
-// ============================================================
-// VALUE CARD
-// ============================================================
-
-function ValueCard({ label, value }) {
-    return (
-        <div className="border-app rounded-xl border p-3">
-            <p className="text-[11px] opacity-60">{label}</p>
-
-            <p className="mt-1 text-lg font-bold">{value}</p>
-        </div>
-    );
-}
-
-// ============================================================
-// RECENT LEADS
-// ============================================================
-
-function RecentLeads({ leads }) {
-    return (
-        <div className="bg-app border-app rounded-2xl border p-4 sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500">
-                        <UserPlus size={16} />
-                    </div>
-
-                    <div>
-                        <h3 className="text-sm font-semibold sm:text-base">Recent Leads</h3>
-
-                        <p className="text-[11px] opacity-60">Latest 5</p>
-                    </div>
-                </div>
-
-                <Link href="/leads" className="text-muted hover-app flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium">
-                    View all
-                    <ArrowRight size={13} />
-                </Link>
-            </div>
-
-            {leads.length === 0 ? (
-                <EmptyState label="No leads yet" hint="Leads will appear here." />
-            ) : (
-                <div className="space-y-2">
-                    {leads.map((lead) => (
-                        <Link
-                            key={lead._id}
-                            href={`/leads/edit/${lead._id}`}
-                            className="border-app hover-app flex items-center gap-3 rounded-xl border px-3 py-2.5 transition"
-                        >
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-xs font-bold text-blue-500">
-                                {(lead.name || 'L')
-                                    .split(' ')
-                                    .map((word) => word[0])
-                                    .slice(0, 2)
-                                    .join('')
-                                    .toUpperCase()}
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">{lead.name || '—'}</p>
-
-                                <p className="truncate text-[11px] opacity-60">
-                                    {lead.assignedTo?.name ? `Assigned to ${lead.assignedTo.name}` : lead.phone || '—'}
-                                </p>
-                            </div>
-
-                            <div className="flex shrink-0 flex-col items-end gap-1">
-                                {lead.stage && (
-                                    <span
-                                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_STYLES[lead.stage] || 'bg-gray-500/10 text-gray-600'
-                                            }`}
-                                    >
-                                        {formatLabel(lead.stage)}
-                                    </span>
-                                )}
-
-                                <span className="text-[10px] opacity-50">{timeAgo(lead.updatedAt)}</span>
-                            </div>
-                        </Link>
-                    ))}
-                </div>
-            )}
-        </div>
-    );
-}
-
-// ============================================================
-// RECENT TASKS
-// ============================================================
-
-function RecentTasks({ tasks }) {
-    return (
-        <div className="bg-app border-app rounded-2xl border p-4 sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/10 text-orange-500">
-                        <ClipboardList size={16} />
-                    </div>
-
-                    <div>
-                        <h3 className="text-sm font-semibold sm:text-base">Recent Tasks</h3>
-
-                        <p className="text-[11px] opacity-60">Latest 5</p>
-                    </div>
-                </div>
-
-                <Link href="/tasks" className="text-muted hover-app flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium">
-                    View all
-                    <ArrowRight size={13} />
-                </Link>
-            </div>
-
-            {tasks.length === 0 ? (
-                <EmptyState label="No tasks yet" hint="Tasks will appear here." />
-            ) : (
-                <div className="space-y-2">
-                    {tasks.map((task) => (
-                        <Link
-                            key={task._id}
-                            href={`/tasks/edit/${task._id}`}
-                            className="border-app hover-app flex items-center gap-3 rounded-xl border px-3 py-2.5 transition"
-                        >
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-orange-500">
-                                {task.status === 'completed' ? <CheckCircle2 size={15} /> : <Clock size={15} />}
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">{task.title || '—'}</p>
-
-                                <p className="truncate text-[11px] opacity-60">
-                                    {task.assignedTo?.name ? `Assigned to ${task.assignedTo.name}` : task.leadId?.name ? `Lead: ${task.leadId.name}` : '—'}
-                                </p>
-                            </div>
-
-                            <div className="flex shrink-0 flex-col items-end gap-1">
-                                {task.status && (
-                                    <span
-                                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STATUS_STYLES[task.status] || 'bg-gray-500/10 text-gray-600'
-                                            }`}
-                                    >
-                                        {formatLabel(task.status)}
-                                    </span>
-                                )}
-
-                                <span className="text-[10px] opacity-50">{timeAgo(task.updatedAt)}</span>
-                            </div>
-                        </Link>
-                    ))}
-                </div>
-            )}
+        <div className="flex items-center gap-2">
+            <span className={`h-2.5 w-2.5 rounded-sm ${color}`} />
+            <span className="text-xs text-muted">
+                {label}
+            </span>
         </div>
     );
 }
@@ -787,14 +1000,24 @@ function RecentTasks({ tasks }) {
 // EMPTY STATE
 // ============================================================
 
-function EmptyState({ label, hint }) {
+function EmptyState({
+    icon: Icon,
+    title,
+    description,
+}) {
     return (
-        <div className="border-app flex flex-col items-center justify-center rounded-xl border px-4 py-8 text-center">
-            <AlertCircle size={26} className="mb-2 opacity-30" />
+        <div className="flex flex-col items-center justify-center py-8 text-center">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-app text-muted">
+                <Icon size={21} />
+            </div>
 
-            <p className="text-sm font-medium">{label}</p>
+            <p className="text-sm font-semibold text-app">
+                {title}
+            </p>
 
-            <p className="mt-1 text-[11px] opacity-60">{hint}</p>
+            <p className="mt-1 max-w-xs text-xs text-muted">
+                {description}
+            </p>
         </div>
     );
 }
@@ -805,24 +1028,23 @@ function EmptyState({ label, hint }) {
 
 function AnalyticsSkeleton() {
     return (
-        <div className="mt-6 space-y-6 sm:mt-8">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[1, 2, 3, 4].map((item) => (
-                    <div key={item} className="border-app h-20 animate-pulse rounded-xl border" />
-                ))}
-            </div>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            {Array.from({ length: 6 }).map((_, index) => (
+                <div
+                    key={index}
+                    className="animate-pulse rounded-2xl border border-app bg-surface p-5"
+                >
+                    <div className="h-5 w-36 rounded bg-app" />
+                    <div className="mt-3 h-3 w-52 rounded bg-app" />
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {[1, 2].map((item) => (
-                    <div key={item} className="border-app h-80 animate-pulse rounded-2xl border" />
-                ))}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {[1, 2].map((item) => (
-                    <div key={item} className="border-app h-64 animate-pulse rounded-2xl border" />
-                ))}
-            </div>
+                    <div className="mt-7 space-y-4">
+                        <div className="h-3 w-full rounded bg-app" />
+                        <div className="h-3 w-4/5 rounded bg-app" />
+                        <div className="h-3 w-3/5 rounded bg-app" />
+                        <div className="h-3 w-full rounded bg-app" />
+                    </div>
+                </div>
+            ))}
         </div>
     );
 }

@@ -15,9 +15,9 @@ export default function page() {
             <div className="flex-1">
                 <Navbar />
 
-                <main className="">
+                <div className="flex-1 overflow-hidden md:overflow-visible">
                     <Dashboard />
-                </main>
+                </div>
 
                 <Stickyfooter />
             </div>

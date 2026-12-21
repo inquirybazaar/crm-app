@@ -1,16 +1,15 @@
-// src/app/api/user/dashboard/analytics/route.js
 
 import { NextResponse } from 'next/server';
 
 import { connectDB } from '@/config/db';
 import { getCurrentUser } from '@/utils/auth';
 
-import Role from '@/models/role.model';
 import Lead from '@/models/leads.model';
 import LeadTask from '@/models/task.model';
 import Call from '@/models/call.model';
 import User from '@/models/user.model';
 import Meeting from '@/models/meeting.model';
+
 export async function GET(request) {
     try {
         await connectDB();
@@ -27,18 +26,12 @@ export async function GET(request) {
                     success: false,
                     message: 'User not found.',
                 },
-                {
-                    status: 401,
-                }
+                { status: 401 }
             );
         }
 
         const companyId = user.companyId;
         const userId = user._id;
-
-        // ============================================================
-        // USER ROLE
-        // ============================================================
 
         await user.populate({
             path: 'roleId',
@@ -46,107 +39,208 @@ export async function GET(request) {
         });
 
         // ============================================================
-        // ADMIN
+        // ADMIN CHECK
         // ============================================================
 
-        const isAdmin = user.roleId?.isSystemRole === true && user.roleId?.name?.toLowerCase() === 'admin';
+        const isAdmin =
+            user.roleId?.isSystemRole === true &&
+            user.roleId?.name?.toLowerCase() === 'admin';
+
+        // ============================================================
+        // CURRENT DATE
+        // ============================================================
+
+        const now = new Date();
+
+        const startOfToday = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate()
+        );
+
+        const endOfToday = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate() + 1
+        );
+
+        const dayOfWeek = now.getDay();
+
+        const daysFromMonday =
+            dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+
+        const startOfWeek = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate() - daysFromMonday
+        );
+
+        const endOfWeek = new Date(
+            startOfWeek.getFullYear(),
+            startOfWeek.getMonth(),
+            startOfWeek.getDate() + 7
+        );
+
+        const startOfMonth = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            1
+        );
+
+        const startOfNextMonth = new Date(
+            now.getFullYear(),
+            now.getMonth() + 1,
+            1
+        );
+
+        // ============================================================
+        // SELECTED DATE RANGE
+        // ============================================================
+
+        const { searchParams } = new URL(request.url);
+
+        const startDateParam = searchParams.get('startDate');
+        const endDateParam = searchParams.get('endDate');
+
+        let selectedDateFilter = {};
+
+        if (startDateParam || endDateParam) {
+            const startDate = startDateParam
+                ? new Date(startDateParam)
+                : null;
+
+            const endDate = endDateParam
+                ? new Date(endDateParam)
+                : null;
+
+            if (
+                (startDate && Number.isNaN(startDate.getTime())) ||
+                (endDate && Number.isNaN(endDate.getTime()))
+            ) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: 'Invalid date range.',
+                    },
+                    { status: 400 }
+                );
+            }
+
+            if (startDate && endDate && startDate > endDate) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: 'Start date cannot be after end date.',
+                    },
+                    { status: 400 }
+                );
+            }
+
+            selectedDateFilter = {
+                ...(startDate && { $gte: startDate }),
+                ...(endDate && { $lte: endDate }),
+            };
+        }
+
+        const hasDateFilter =
+            Object.keys(selectedDateFilter).length > 0;
 
         // ============================================================
         // VISIBILITY FILTERS
         // ============================================================
 
-        /*
-         * ADMIN
-         * -----
-         * Everything in the company.
-         *
-         * NORMAL USER
-         * -----------
-         *
-         * Leads:
-         *     Assigned to the user.
-         *
-         * Tasks:
-         *     Created by the user OR assigned to the user.
-         *
-         * Calls:
-         *     Made by the user.
-         */
-
         const leadFilter = isAdmin
-            ? {
-                companyId,
-            }
+            ? { companyId }
             : {
                 companyId,
                 assignedTo: userId,
             };
 
         const taskFilter = isAdmin
-            ? {
-                companyId,
-            }
+            ? { companyId }
             : {
                 companyId,
                 $or: [
-                    {
-                        createdBy: userId,
-                    },
-                    {
-                        assignedTo: userId,
-                    },
+                    { createdBy: userId },
+                    { assignedTo: userId },
                 ],
             };
 
         const callFilter = isAdmin
-            ? {
-                companyId,
-            }
+            ? { companyId }
             : {
                 companyId,
                 callerId: userId,
             };
 
         // ============================================================
-        // DATE RANGES
+        // DATE-FILTERED ANALYTICS FILTERS
         // ============================================================
 
-        const now = new Date();
+        const leadAnalyticsFilter = {
+            ...leadFilter,
+            ...(hasDateFilter && {
+                createdAt: selectedDateFilter,
+            }),
+        };
 
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const taskAnalyticsFilter = {
+            ...taskFilter,
+            ...(hasDateFilter && {
+                createdAt: selectedDateFilter,
+            }),
+        };
 
-        const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        const callAnalyticsFilter = {
+            ...callFilter,
+            ...(hasDateFilter && {
+                calledAt: selectedDateFilter,
+            }),
+        };
 
-        const dayOfWeek = now.getDay();
+        // ============================================================
+        // WON THIS MONTH
+        // ============================================================
 
-        /*
-         * Monday = beginning of week.
-         */
+        const wonThisMonthFilter = {
+            ...leadFilter,
+            stage: 'won',
+            updatedAt: {
+                $gte: startOfMonth,
+                $lt: startOfNextMonth,
+            },
+        };
 
-        const daysFromMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+        // ============================================================
+        // TODAY'S FOCUS TASKS
+        // ============================================================
 
-        const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysFromMonday);
-
-        const endOfWeek = new Date(startOfWeek.getFullYear(), startOfWeek.getMonth(), startOfWeek.getDate() + 7);
-
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const focusTaskFilter = {
+            ...taskFilter,
+            dueDate: {
+                $lt: endOfToday,
+            },
+            status: {
+                $nin: ['completed', 'cancelled'],
+            },
+        };
 
         // ============================================================
         // TASK STATUS FILTERS
         // ============================================================
 
         const pendingTaskFilter = {
-            ...taskFilter,
+            ...taskAnalyticsFilter,
             status: 'pending',
         };
 
         const completedTaskFilter = {
-            ...taskFilter,
+            ...taskAnalyticsFilter,
             status: 'completed',
         };
 
         const cancelledTaskFilter = {
-            ...taskFilter,
+            ...taskAnalyticsFilter,
             status: 'cancelled',
         };
 
@@ -162,21 +256,30 @@ export async function GET(request) {
             overdueTasks,
             dueTodayTasks,
             dueThisWeekTasks,
+
             leadPipeline,
             leadStatus,
             leadSources,
             leadValue,
+            pipelineValues,
+
             callStats,
             callsByStatus,
+            dailyCalls,
+
             recentLeads,
             recentTasks,
             recentCalls,
-        ] = await Promise.all([
-            // ========================================================
-            // TASKS
-            // ========================================================
 
-            LeadTask.countDocuments(taskFilter),
+            wonThisMonth,
+            focusTasks,
+        ] = await Promise.all([
+
+            // --------------------------------------------------------
+            // TASK COUNTS
+            // --------------------------------------------------------
+
+            LeadTask.countDocuments(taskAnalyticsFilter),
 
             LeadTask.countDocuments(pendingTaskFilter),
 
@@ -184,106 +287,82 @@ export async function GET(request) {
 
             LeadTask.countDocuments(cancelledTaskFilter),
 
-            // Overdue = due date in past + not completed/cancelled
             LeadTask.countDocuments({
-                ...taskFilter,
-
-                dueDate: {
-                    $lt: now,
-                },
-
+                ...taskAnalyticsFilter,
+                dueDate: { $lt: now },
                 status: {
                     $nin: ['completed', 'cancelled'],
                 },
             }),
 
-            // Due today
             LeadTask.countDocuments({
-                ...taskFilter,
-
+                ...taskAnalyticsFilter,
                 dueDate: {
                     $gte: startOfToday,
                     $lt: endOfToday,
                 },
-
                 status: {
                     $nin: ['completed', 'cancelled'],
                 },
             }),
 
-            // Due this week
             LeadTask.countDocuments({
-                ...taskFilter,
-
+                ...taskAnalyticsFilter,
                 dueDate: {
                     $gte: startOfWeek,
                     $lt: endOfWeek,
                 },
-
                 status: {
                     $nin: ['completed', 'cancelled'],
                 },
             }),
 
-            // ========================================================
-            // LEAD PIPELINE
-            // ========================================================
+            // --------------------------------------------------------
+            // LEAD PIPELINE COUNTS
+            // --------------------------------------------------------
 
             Lead.aggregate([
                 {
-                    $match: leadFilter,
+                    $match: leadAnalyticsFilter,
                 },
-
                 {
                     $group: {
                         _id: '$stage',
-
-                        count: {
-                            $sum: 1,
-                        },
+                        count: { $sum: 1 },
                     },
                 },
             ]),
 
-            // ========================================================
+            // --------------------------------------------------------
             // LEAD STATUS
-            // ========================================================
+            // --------------------------------------------------------
 
             Lead.aggregate([
                 {
-                    $match: leadFilter,
+                    $match: leadAnalyticsFilter,
                 },
-
                 {
                     $group: {
                         _id: '$status',
-
-                        count: {
-                            $sum: 1,
-                        },
+                        count: { $sum: 1 },
                     },
                 },
             ]),
 
-            // ========================================================
+            // --------------------------------------------------------
             // LEAD SOURCES
-            // ========================================================
+            // --------------------------------------------------------
 
             Lead.aggregate([
                 {
-                    $match: leadFilter,
+                    $match: leadAnalyticsFilter,
                 },
-
                 {
                     $group: {
                         _id: '$source',
-
-                        count: {
-                            $sum: 1,
-                        },
+                        count: { $sum: 1 },
                     },
                 },
-
                 {
                     $sort: {
                         count: -1,
@@ -291,15 +370,14 @@ export async function GET(request) {
                 },
             ]),
 
-            // ========================================================
-            // DEAL VALUE
-            // ========================================================
+            // --------------------------------------------------------
+            // DEAL VALUE SUMMARY
+            // --------------------------------------------------------
 
             Lead.aggregate([
                 {
-                    $match: leadFilter,
+                    $match: leadAnalyticsFilter,
                 },
-
                 {
                     $group: {
                         _id: null,
@@ -313,12 +391,8 @@ export async function GET(request) {
                         wonValue: {
                             $sum: {
                                 $cond: [
-                                    {
-                                        $eq: ['$stage', 'won'],
-                                    },
-                                    {
-                                        $ifNull: ['$dealValue', 0],
-                                    },
+                                    { $eq: ['$stage', 'won'] },
+                                    { $ifNull: ['$dealValue', 0] },
                                     0,
                                 ],
                             },
@@ -329,17 +403,11 @@ export async function GET(request) {
                                 $cond: [
                                     {
                                         $and: [
-                                            {
-                                                $ne: ['$stage', 'won'],
-                                            },
-                                            {
-                                                $ne: ['$stage', 'lost'],
-                                            },
+                                            { $ne: ['$stage', 'won'] },
+                                            { $ne: ['$stage', 'lost'] },
                                         ],
                                     },
-                                    {
-                                        $ifNull: ['$dealValue', 0],
-                                    },
+                                    { $ifNull: ['$dealValue', 0] },
                                     0,
                                 ],
                             },
@@ -348,15 +416,39 @@ export async function GET(request) {
                 },
             ]),
 
-            // ========================================================
+            // --------------------------------------------------------
+            // PIPELINE VALUE BY STAGE
+            // --------------------------------------------------------
+
+            Lead.aggregate([
+                {
+                    $match: leadAnalyticsFilter,
+                },
+                {
+                    $group: {
+                        _id: '$stage',
+
+                        count: {
+                            $sum: 1,
+                        },
+
+                        value: {
+                            $sum: {
+                                $ifNull: ['$dealValue', 0],
+                            },
+                        },
+                    },
+                },
+            ]),
+
+            // --------------------------------------------------------
             // CALL TOTALS
-            // ========================================================
+            // --------------------------------------------------------
 
             Call.aggregate([
                 {
-                    $match: callFilter,
+                    $match: callAnalyticsFilter,
                 },
-
                 {
                     $group: {
                         _id: null,
@@ -369,7 +461,10 @@ export async function GET(request) {
                             $sum: {
                                 $cond: [
                                     {
-                                        $gte: ['$calledAt', startOfToday],
+                                        $and: [
+                                            { $gte: ['$calledAt', startOfToday] },
+                                            { $lt: ['$calledAt', endOfToday] },
+                                        ],
                                     },
                                     1,
                                     0,
@@ -381,7 +476,10 @@ export async function GET(request) {
                             $sum: {
                                 $cond: [
                                     {
-                                        $gte: ['$calledAt', startOfWeek],
+                                        $and: [
+                                            { $gte: ['$calledAt', startOfWeek] },
+                                            { $lt: ['$calledAt', endOfWeek] },
+                                        ],
                                     },
                                     1,
                                     0,
@@ -393,7 +491,10 @@ export async function GET(request) {
                             $sum: {
                                 $cond: [
                                     {
-                                        $gte: ['$calledAt', startOfMonth],
+                                        $and: [
+                                            { $gte: ['$calledAt', startOfMonth] },
+                                            { $lt: ['$calledAt', startOfNextMonth] },
+                                        ],
                                     },
                                     1,
                                     0,
@@ -404,83 +505,167 @@ export async function GET(request) {
                 },
             ]),
 
-            // ========================================================
+            // --------------------------------------------------------
             // CALL STATUS
-            // ========================================================
+            // --------------------------------------------------------
 
             Call.aggregate([
                 {
-                    $match: callFilter,
+                    $match: callAnalyticsFilter,
                 },
-
                 {
                     $group: {
                         _id: '$status',
+                        count: { $sum: 1 },
+                    },
+                },
+            ]),
+
+            // --------------------------------------------------------
+            // DAILY CALL ACTIVITY
+            // --------------------------------------------------------
+
+            Call.aggregate([
+                {
+                    $match: callAnalyticsFilter,
+                },
+                {
+                    $group: {
+                        _id: {
+                            $dateToString: {
+                                format: '%Y-%m-%d',
+                                date: '$calledAt',
+                                timezone: 'Asia/Kolkata',
+                            },
+                        },
+
+                        total: {
+                            $sum: 1,
+                        },
+
+                        connected: {
+                            $sum: {
+                                $cond: [
+                                    { $eq: ['$status', 'completed'] },
+                                    1,
+                                    0,
+                                ],
+                            },
+                        },
+                    },
+                },
+                {
+                    $sort: {
+                        _id: 1,
+                    },
+                },
+            ]),
+
+            // --------------------------------------------------------
+            // RECENT LEADS
+            // --------------------------------------------------------
+
+            Lead.find(leadAnalyticsFilter)
+                .sort({ updatedAt: -1 })
+                .limit(5)
+                .populate('assignedTo', 'name')
+                .select(
+                    'name phone companyName stage status assignedTo dealValue source updatedAt createdAt'
+                )
+                .lean(),
+
+            // --------------------------------------------------------
+            // RECENT TASKS
+            // --------------------------------------------------------
+
+            LeadTask.find(taskAnalyticsFilter)
+                .sort({ updatedAt: -1 })
+                .limit(5)
+                .populate('assignedTo', 'name')
+                .populate('leadId', 'name phone')
+                .populate('createdBy', 'name')
+                .select(
+                    'title status priority assignedTo leadId createdBy dueDate updatedAt createdAt'
+                )
+                .lean(),
+
+            // --------------------------------------------------------
+            // RECENT CALLS
+            // --------------------------------------------------------
+
+            Call.find(callAnalyticsFilter)
+                .sort({ calledAt: -1 })
+                .limit(5)
+                .populate('callerId', 'name')
+                .populate('refId', 'name phone')
+                .lean(),
+
+            // --------------------------------------------------------
+            // WON THIS MONTH
+            // --------------------------------------------------------
+
+            Lead.aggregate([
+                {
+                    $match: wonThisMonthFilter,
+                },
+                {
+                    $group: {
+                        _id: null,
 
                         count: {
                             $sum: 1,
+                        },
+
+                        value: {
+                            $sum: {
+                                $ifNull: ['$dealValue', 0],
+                            },
                         },
                     },
                 },
             ]),
 
-            // ========================================================
-            // RECENT LEADS
-            // ========================================================
+            // --------------------------------------------------------
+            // TODAY'S FOCUS TASKS
+            // --------------------------------------------------------
 
-            Lead.find(leadFilter)
-                .sort({
-                    updatedAt: -1,
-                })
-                .limit(5)
+            LeadTask.find(focusTaskFilter)
+                .sort({ dueDate: 1 })
+                .limit(10)
                 .populate('assignedTo', 'name')
-                .select('name phone companyName stage status assignedTo dealValue source updatedAt createdAt')
-                .lean(),
-
-            // ========================================================
-            // RECENT TASKS
-            // ========================================================
-
-            LeadTask.find(taskFilter)
-                .sort({
-                    updatedAt: -1,
-                })
-                .limit(5)
-                .populate('assignedTo', 'name')
-                .populate('leadId', 'name phone')
-                .populate('createdBy', 'name')
-                .select('title status priority assignedTo leadId createdBy dueDate updatedAt createdAt')
-                .lean(),
-
-            // ========================================================
-            // RECENT CALLS
-            // ========================================================
-
-            Call.find(callFilter)
-                .sort({
-                    calledAt: -1,
-                })
-                .limit(5)
-                .populate('callerId', 'name')
-                .populate('refId', 'name phone')
+                .populate('leadId', 'name companyName')
+                .select(
+                    'title status priority assignedTo leadId dueDate'
+                )
                 .lean(),
         ]);
 
         // ============================================================
-        // EMPLOYEE PERFORMANCE (ADMIN ONLY)
+        // EMPLOYEE PERFORMANCE - ADMIN ONLY
         // ============================================================
 
         let employeePerformance = [];
 
         if (isAdmin) {
-            const [employees, employeeLeads, employeeTasks, employeeCalls] = await Promise.all([
-                User.find({ companyId })
+            const [
+                employees,
+                employeeLeads,
+                employeeTasks,
+                employeeCalls,
+            ] = await Promise.all([
+
+                User.find({
+                    companyId,
+                })
                     .select('name email status')
                     .sort({ name: 1 })
                     .lean(),
 
+                // Employee leads
                 Lead.aggregate([
-                    { $match: { companyId } },
+                    {
+                        $match: leadAnalyticsFilter,
+                    },
                     {
                         $group: {
                             _id: '$assignedTo',
@@ -489,18 +674,28 @@ export async function GET(request) {
 
                             wonLeads: {
                                 $sum: {
-                                    $cond: [{ $eq: ['$stage', 'won'] }, 1, 0],
+                                    $cond: [
+                                        { $eq: ['$stage', 'won'] },
+                                        1,
+                                        0,
+                                    ],
                                 },
                             },
 
                             lostLeads: {
                                 $sum: {
-                                    $cond: [{ $eq: ['$stage', 'lost'] }, 1, 0],
+                                    $cond: [
+                                        { $eq: ['$stage', 'lost'] },
+                                        1,
+                                        0,
+                                    ],
                                 },
                             },
 
                             totalDealValue: {
-                                $sum: { $ifNull: ['$dealValue', 0] },
+                                $sum: {
+                                    $ifNull: ['$dealValue', 0],
+                                },
                             },
 
                             wonDealValue: {
@@ -526,42 +721,70 @@ export async function GET(request) {
                     },
                 ]),
 
+                // Employee tasks
                 LeadTask.aggregate([
-                    { $match: { companyId } },
+                    {
+                        $match: taskAnalyticsFilter,
+                    },
                     {
                         $group: {
                             _id: '$assignedTo',
+
                             pendingTasks: {
                                 $sum: {
-                                    $cond: [{ $eq: ['$status', 'pending'] }, 1, 0],
+                                    $cond: [
+                                        { $eq: ['$status', 'pending'] },
+                                        1,
+                                        0,
+                                    ],
                                 },
                             },
+
                             completedTasks: {
                                 $sum: {
-                                    $cond: [{ $eq: ['$status', 'completed'] }, 1, 0],
+                                    $cond: [
+                                        { $eq: ['$status', 'completed'] },
+                                        1,
+                                        0,
+                                    ],
                                 },
                             },
                         },
                     },
                 ]),
 
+                // Employee calls
                 Call.aggregate([
-                    { $match: { companyId } },
+                    {
+                        $match: callAnalyticsFilter,
+                    },
                     {
                         $group: {
                             _id: '$callerId',
-                            totalCalls: { $sum: 1 },
+
+                            totalCalls: {
+                                $sum: 1,
+                            },
                         },
                     },
                 ]),
             ]);
 
+            // Employee meetings remain company-wide because the
+            // Meeting date field has not yet been confirmed.
             const employeeMeetings = await Meeting.aggregate([
-                { $match: { companyId } },
+                {
+                    $match: {
+                        companyId,
+                    },
+                },
                 {
                     $group: {
                         _id: '$assignedTo',
-                        totalMeetings: { $sum: 1 },
+
+                        totalMeetings: {
+                            $sum: 1,
+                        },
                     },
                 },
             ]);
@@ -585,10 +808,12 @@ export async function GET(request) {
             );
 
             const meetingMap = new Map(
-                employeeMeetings.map((item) => [
-                    String(item._id),
-                    item.totalMeetings,
-                ])
+                employeeMeetings
+                    .filter((item) => item._id)
+                    .map((item) => [
+                        String(item._id),
+                        item.totalMeetings,
+                    ])
             );
 
             employeePerformance = employees.map((employee) => {
@@ -598,6 +823,11 @@ export async function GET(request) {
                 const taskData = taskMap.get(id) || {};
                 const callData = callMap.get(id) || {};
 
+                const totalLeads = leadData.totalLeads || 0;
+                const wonLeads = leadData.wonLeads || 0;
+                const lostLeads = leadData.lostLeads || 0;
+
+                const decidedLeads = wonLeads + lostLeads;
 
                 return {
                     _id: employee._id,
@@ -605,19 +835,37 @@ export async function GET(request) {
                     email: employee.email,
                     status: employee.status,
 
-                    totalLeads: leadData.totalLeads || 0,
-                    wonLeads: leadData.wonLeads || 0,
-                    lostLeads: leadData.lostLeads || 0,
-                    totalMeetings: meetingMap.get(String(employee._id)) || 0,
-                    totalDealValue: leadData.totalDealValue || 0,
-                    wonDealValue: leadData.wonDealValue || 0,
-                    lostDealValue: leadData.lostDealValue || 0,
+                    totalLeads,
+                    wonLeads,
+                    lostLeads,
 
-                    pendingTasks: taskData.pendingTasks || 0,
-                    completedTasks: taskData.completedTasks || 0,
-                    totalCalls: callData.totalCalls || 0,
+                    winRate: decidedLeads > 0
+                        ? Number(
+                            ((wonLeads / decidedLeads) * 100).toFixed(1)
+                        )
+                        : 0,
+
+                    totalMeetings:
+                        meetingMap.get(id) || 0,
+
+                    totalDealValue:
+                        leadData.totalDealValue || 0,
+
+                    wonDealValue:
+                        leadData.wonDealValue || 0,
+
+                    lostDealValue:
+                        leadData.lostDealValue || 0,
+
+                    pendingTasks:
+                        taskData.pendingTasks || 0,
+
+                    completedTasks:
+                        taskData.completedTasks || 0,
+
+                    totalCalls:
+                        callData.totalCalls || 0,
                 };
-
             });
         }
 
@@ -627,17 +875,11 @@ export async function GET(request) {
 
         const taskSummary = {
             total: totalTasks,
-
             pending: pendingTasks,
-
             completed: completedTasks,
-
             cancelled: cancelledTasks,
-
             overdue: overdueTasks,
-
             dueToday: dueTodayTasks,
-
             dueThisWeek: dueThisWeekTasks,
         };
 
@@ -658,6 +900,29 @@ export async function GET(request) {
         leadPipeline.forEach((item) => {
             if (item._id in pipelineMap) {
                 pipelineMap[item._id] = item.count;
+            }
+        });
+
+        // ============================================================
+        // PIPELINE VALUE MAP
+        // ============================================================
+
+        const pipelineValueMap = {
+            new: { count: 0, value: 0 },
+            contacted: { count: 0, value: 0 },
+            qualified: { count: 0, value: 0 },
+            proposal_sent: { count: 0, value: 0 },
+            negotiation: { count: 0, value: 0 },
+            won: { count: 0, value: 0 },
+            lost: { count: 0, value: 0 },
+        };
+
+        pipelineValues.forEach((item) => {
+            if (item._id in pipelineValueMap) {
+                pipelineValueMap[item._id] = {
+                    count: item.count,
+                    value: item.value,
+                };
             }
         });
 
@@ -719,19 +984,50 @@ export async function GET(request) {
             month: 0,
         };
 
-        const meaningfulCalls = callStatusMap.completed + callStatusMap.missed + callStatusMap.busy + callStatusMap.no_answer + callStatusMap.failed;
+        const meaningfulCalls =
+            callStatusMap.completed +
+            callStatusMap.missed +
+            callStatusMap.busy +
+            callStatusMap.no_answer +
+            callStatusMap.failed;
 
-        const connectionRate = meaningfulCalls > 0 ? Number(((callStatusMap.completed / meaningfulCalls) * 100).toFixed(1)) : 0;
+        const connectionRate =
+            meaningfulCalls > 0
+                ? Number(
+                    (
+                        (callStatusMap.completed / meaningfulCalls) * 100
+                    ).toFixed(1)
+                )
+                : 0;
+
+        // ============================================================
+        // DAILY CALL SUMMARY
+        // ============================================================
+
+        const dailyCallSummary = dailyCalls.map((item) => ({
+            date: item._id,
+            total: item.total,
+            connected: item.connected,
+            notConnected: item.total - item.connected,
+        }));
 
         // ============================================================
         // LEAD SUMMARY
         // ============================================================
 
-        const totalLeads = Object.values(pipelineMap).reduce((sum, value) => sum + value, 0);
+        const totalLeads = Object.values(pipelineMap).reduce(
+            (sum, value) => sum + value,
+            0
+        );
 
         const wonLeads = pipelineMap.won || 0;
 
-        const conversionRate = totalLeads > 0 ? Number(((wonLeads / totalLeads) * 100).toFixed(1)) : 0;
+        const conversionRate =
+            totalLeads > 0
+                ? Number(
+                    ((wonLeads / totalLeads) * 100).toFixed(1)
+                )
+                : 0;
 
         // ============================================================
         // DEAL VALUE
@@ -744,101 +1040,83 @@ export async function GET(request) {
         };
 
         // ============================================================
+        // WON THIS MONTH SUMMARY
+        // ============================================================
+
+        const wonThisMonthSummary = wonThisMonth[0] || {
+            count: 0,
+            value: 0,
+        };
+
+        // ============================================================
+        // TODAY'S FOCUS
+        // ============================================================
+
+        const todayFocus = focusTasks.map((task) => ({
+            _id: task._id,
+            title: task.title,
+            status: task.status,
+            priority: task.priority,
+            dueDate: task.dueDate,
+            assignedTo: task.assignedTo,
+            lead: task.leadId,
+            isOverdue: new Date(task.dueDate) < startOfToday,
+        }));
+
+        // ============================================================
         // RECENT ACTIVITY
         // ============================================================
 
-        /*
-         * Build a simple activity timeline from:
-         *
-         * - Tasks
-         * - Calls
-         * - Lead updates
-         *
-         * No schema changes required.
-         */
-
         const recentActivity = [];
-
-        // ------------------------------------------------------------
-        // TASK ACTIVITY
-        // ------------------------------------------------------------
 
         recentTasks.forEach((task) => {
             recentActivity.push({
                 id: `task-${task._id}`,
-
                 type: 'task',
-
-                action: task.status === 'completed' ? 'Task completed' : 'Task updated',
-
+                action:
+                    task.status === 'completed'
+                        ? 'Task completed'
+                        : 'Task updated',
                 title: task.title,
-
                 status: task.status,
-
                 priority: task.priority,
-
                 date: task.updatedAt,
-
                 referenceId: task._id,
             });
         });
 
-        // ------------------------------------------------------------
-        // CALL ACTIVITY
-        // ------------------------------------------------------------
-
         recentCalls.forEach((call) => {
             recentActivity.push({
                 id: `call-${call._id}`,
-
                 type: 'call',
-
                 action: 'Call made',
-
-                title: call.refId?.name || call.phoneNumber || 'Call',
-
+                title:
+                    call.refId?.name ||
+                    call.phoneNumber ||
+                    'Call',
                 status: call.status,
-
                 date: call.calledAt,
-
                 referenceId: call._id,
             });
         });
 
-        // ------------------------------------------------------------
-        // LEAD ACTIVITY
-        // ------------------------------------------------------------
-
-        /*
-         * Lead schema does not have a top-level createdBy.
-         *
-         * Therefore we use the lead's updatedAt as a
-         * general "Lead updated" activity.
-         */
-
         recentLeads.forEach((lead) => {
             recentActivity.push({
                 id: `lead-${lead._id}`,
-
                 type: 'lead',
-
                 action: 'Lead updated',
-
                 title: lead.name,
-
                 status: lead.stage,
-
                 date: lead.updatedAt,
-
                 referenceId: lead._id,
             });
         });
 
-        // ------------------------------------------------------------
-        // SORT ACTIVITY
-        // ------------------------------------------------------------
-
-        recentActivity.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        recentActivity.sort(
+            (a, b) =>
+                new Date(b.date).getTime() -
+                new Date(a.date).getTime()
+        );
 
         const limitedRecentActivity = recentActivity.slice(0, 8);
 
@@ -850,74 +1128,62 @@ export async function GET(request) {
             success: true,
 
             data: {
-                // ====================================================
-                // ROLE
-                // ====================================================
-
                 isAdmin,
-                employeePerformance,
-                // ====================================================
-                // TASK ANALYTICS
-                // ====================================================
 
+                employeePerformance,
+
+                // TASK ANALYTICS
                 tasks: taskSummary,
 
-                // ====================================================
-                // LEAD ANALYTICS
-                // ====================================================
+                // TODAY'S FOCUS
+                todayFocus,
 
+                // LEAD ANALYTICS
                 leads: {
                     total: totalLeads,
-
                     pipeline: pipelineMap,
-
+                    pipelineValues: pipelineValueMap,
                     status: leadStatusMap,
-
                     conversionRate,
-
                     won: wonLeads,
 
                     dealValue: {
                         total: dealValue.totalValue || 0,
-
                         won: dealValue.wonValue || 0,
-
                         openPipeline: dealValue.openPipelineValue || 0,
                     },
 
                     sources: leadSourceMap,
                 },
 
-                // ====================================================
-                // CALL ANALYTICS
-                // ====================================================
+                // TOP-LEVEL PIPELINE VALUES
+                pipelineValues: pipelineValueMap,
 
-                calls: {
-                    total: callTotals.total || 0,
-
-                    today: callTotals.today || 0,
-
-                    week: callTotals.week || 0,
-
-                    month: callTotals.month || 0,
-
-                    byStatus: callStatusMap,
-
-                    connectionRate,
+                // WON THIS MONTH
+                wonThisMonth: {
+                    count: wonThisMonthSummary.count,
+                    value: wonThisMonthSummary.value,
                 },
 
-                // ====================================================
-                // RECENT ACTIVITY
-                // ====================================================
+                // CALL ANALYTICS
+                calls: {
+                    total: callTotals.total || 0,
+                    today: callTotals.today || 0,
+                    week: callTotals.week || 0,
+                    month: callTotals.month || 0,
+                    byStatus: callStatusMap,
+                    connectionRate,
+                    daily: dailyCallSummary,
+                },
 
+                // TOP-LEVEL DAILY CALL DATA
+                dailyCalls: dailyCallSummary,
+
+                // RECENT ACTIVITY
                 recentActivity: limitedRecentActivity,
 
-                // ====================================================
                 // RECENT DATA
-                // ====================================================
-
                 recentLeads,
-
                 recentTasks,
             },
         });
@@ -927,12 +1193,11 @@ export async function GET(request) {
         return NextResponse.json(
             {
                 success: false,
-
-                message: error.message || 'Failed to fetch dashboard analytics.',
+                message:
+                    error.message ||
+                    'Failed to fetch dashboard analytics.',
             },
-            {
-                status: 400,
-            }
+            { status: 400 }
         );
     }
 }

@@ -201,7 +201,7 @@ export default function Task() {
     }
 
     return (
-        <div className="bg-surface text-app min-h-[calc(100vh-64px)] p-6">
+        <div className="bg-surface text-app min-h-[calc(100vh-64px)] p-3 sm:p-6">
             {/* HEADER */}
             <div className="mb-5 md:mb-6">
                 <div className="border-app bg-app w-full rounded-xl border px-2 py-2 shadow-sm sm:rounded-2xl sm:px-4 sm:py-3">
