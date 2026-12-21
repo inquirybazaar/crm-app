@@ -28,6 +28,8 @@ export function middleware(request) {
         '/products',
         '/quotations',
         '/invoices',
+        '/notifications',
+        '/email',
         '/settings',
     ];
 
