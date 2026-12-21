@@ -3,10 +3,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-
+import { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
+import { ClipboardList, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { NAV_ITEMS } from '@/constants/navigation';
 import { usePermissionMap } from '@/lib/permissions';
 
@@ -14,7 +14,38 @@ export default function Sidebar() {
     const pathname = usePathname();
     const [open, setOpen] = useState(true);
     const { map, loading } = usePermissionMap();
+    const [overdueTasks, setOverdueTasks] = useState(0);
 
+    const fetchOverdueTasks = useCallback(async () => {
+        try {
+            const res = await axios.get('/api/user/task?limit=1000', {
+                withCredentials: true,
+            });
+
+            const tasks = res.data.data?.tasks || [];
+
+            const now = new Date();
+
+            const overdueCount = tasks.filter((task) => {
+                return (
+                    task.status === 'pending' &&
+                    task.dueDate &&
+                    new Date(task.dueDate).getTime() < now.getTime()
+                );
+            }).length;
+
+            setOverdueTasks(overdueCount);
+        } catch (error) {
+            console.error('FETCH OVERDUE TASKS ERROR:', error);
+            setOverdueTasks(0);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!loading && map['tasks.access']) {
+            fetchOverdueTasks();
+        }
+    }, [loading, map, fetchOverdueTasks]);
     // 👇 Filter items by permission. While loading, show nothing
     //    to avoid a flash of unauthorized links.
     const visibleItems = loading ? [] : NAV_ITEMS.filter((item) => map[`${item.module}.access`]);
@@ -63,6 +94,19 @@ export default function Sidebar() {
                             >
                                 {item.name}
                             </span>
+
+                            {item.module === 'tasks' && overdueTasks > 0 && (
+                                <span
+                                    className={`flex shrink-0 items-center justify-center rounded-full bg-red-500 px-2 py-1 text-[10px] font-bold text-white ${open
+                                        ? 'ml-auto'
+                                        : 'absolute right-1 top-1'
+                                        }`}
+                                >
+                                    {open
+                                        ? `${overdueTasks > 99 ? '99+' : overdueTasks} Overdue`
+                                        : overdueTasks > 99 ? '99+' : overdueTasks}
+                                </span>
+                            )}
 
                             {!open && (
                                 <span className="pointer-events-none absolute left-full z-50 ml-3 translate-x-[-4px] rounded-lg bg-gray-900 px-3 py-2 text-xs font-medium whitespace-nowrap text-white opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100">

@@ -26,6 +26,7 @@ export const NAV_ITEMS = [
         name: 'Task',
         href: '/tasks',
         icon: ClipboardList,
+        badge: 'overdueTasks',
     },
     {
         module: 'call_logs',

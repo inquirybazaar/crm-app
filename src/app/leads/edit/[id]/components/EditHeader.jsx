@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { Activity, ArrowLeft, ClipboardCheck, FileText, LaptopMinimalCheck, Phone, TrendingUp, User } from 'lucide-react';
 
-export default function EditHeader({ lead, loading, onEdit, active, setActive, canEdit = false, canAccessTasks = false, canAccessCall }) {
+export default function EditHeader({ lead, loading, onEdit, active, setActive, canEdit = false, canAccessTasks = false, canAccessCall, overdueTaskCount }) {
     const tabs = [
         { id: 'Insight', label: 'Insight', icon: User },
         { id: 'overview', label: 'Overview', icon: User },
@@ -16,7 +16,14 @@ export default function EditHeader({ lead, loading, onEdit, active, setActive, c
             : []),
         { id: 'stage', label: 'Stage History', icon: TrendingUp, badge: lead?.stageHistory?.length || '0' },
         ...(canAccessTasks
-            ? [{ id: 'task', label: 'Tasks', icon: ClipboardCheck, badge: lead?.taskCount || '0' }]
+            ? [{
+                id: 'task',
+                label: 'Tasks',
+                icon: ClipboardCheck,
+                badge: overdueTaskCount > 0
+                    ? `${overdueTaskCount} Overdue`
+                    : lead?.taskCount || '0',
+            }]
             : []),
     ];
 
@@ -65,7 +72,7 @@ export default function EditHeader({ lead, loading, onEdit, active, setActive, c
                             <span>{tab.label}</span>
                             {tab.badge && (
                                 <span
-                                    className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[10px] ${isActive ? 'bg-blue-600 text-white' : 'bg-app border-app text-app border'
+                                    className={`flex h-5 min-w-5 px-2 items-center justify-center rounded-full text-[10px] ${isActive ? 'bg-blue-600 text-white' : 'bg-app border-app text-app border'
                                         }`}
                                 >
                                     {tab.badge}

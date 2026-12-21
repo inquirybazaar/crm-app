@@ -1,6 +1,7 @@
 // src/app/leads/edit/[id]/Edit.jsx
 'use client';
-
+import { useEffect, useState } from 'react';
+import axios from 'axios';
 import BasicInfo from '@/components/user/leads/form/BasicInfo';
 import CampaignInfo from '@/components/user/leads/form/CampaignInfo';
 import CompanyInfo from '@/components/user/leads/form/CompanyInfo';
@@ -26,7 +27,36 @@ const Wrap = ({ children }) => <div className="mx-auto max-w-4xl space-y-4 px-2 
 
 export default function Edit() {
     const { id, active, setActive, loading, leadLoading, usersLoading, lead, users, form, handleChange, handleEdit, getLead } = useLeadEdit();
+    const [overdueTaskCount, setOverdueTaskCount] = useState(0);
 
+    useEffect(() => {
+        if (!id) return;
+
+        const fetchOverdueTasks = async () => {
+            try {
+                const res = await axios.get(
+                    `/api/user/task?leadId=${id}&limit=1000`,
+                    { withCredentials: true }
+                );
+
+                const tasks = res.data.data?.tasks || [];
+                const now = new Date();
+
+                setOverdueTaskCount(
+                    tasks.filter(
+                        (task) =>
+                            task.status === 'pending' &&
+                            task.dueDate &&
+                            new Date(task.dueDate).getTime() < now.getTime()
+                    ).length
+                );
+            } catch (error) {
+                console.error('FETCH OVERDUE TASKS ERROR:', error);
+            }
+        };
+
+        fetchOverdueTasks();
+    }, [id]);
     const user = useSelector((state) => state.userAuth.user);
     const router = useRouter();
     const canAccessLeads = hasPermission(user?.roleId, 'leads', 'access');
@@ -75,7 +105,7 @@ export default function Edit() {
 
     return (
         <div className="bg-surface min-h-screen">
-            <EditHeader lead={lead} loading={loading} onEdit={handleSave} active={active} setActive={setActive} canEdit={canEditLead} canAccessTasks={canAccessTasks} canAccessCall={canAccessCall}/>
+            <EditHeader overdueTaskCount={overdueTaskCount} lead={lead} loading={loading} onEdit={handleSave} active={active} setActive={setActive} canEdit={canEditLead} canAccessTasks={canAccessTasks} canAccessCall={canAccessCall} />
 
             {active === 'Insight' && <InsightTab lead={lead} onSchedule={() => setActive('meeting')} />}
 
