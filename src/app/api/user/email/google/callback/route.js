@@ -10,9 +10,9 @@ import {
 } from '@/utils/emailTokenCrypto';
 import { connectDB } from '@/config/db';
 
-function verifyState(signedState, receivedState) {
+function verifyState(signedState) {
     try {
-        if (!signedState || !receivedState) return null;
+        if (!signedState) return null;
 
         const [encoded, signature] = signedState.split('.');
 
@@ -43,24 +43,66 @@ function verifyState(signedState, receivedState) {
             Buffer.from(encoded, 'base64url').toString('utf8')
         );
 
-        if (payload.state !== receivedState) return null;
-
-        // OAuth state expires after 10 minutes
         if (
+            !payload.userId ||
+            !payload.companyId ||
+            !payload.nonce ||
             !payload.createdAt ||
-            Date.now() - payload.createdAt > 10 * 60 * 1000
+            !payload.returnOrigin
+        ) {
+            return null;
+        }
+
+        if (
+            Date.now() - payload.createdAt > 10 * 60 * 1000 ||
+            Date.now() < payload.createdAt
+        ) {
+            return null;
+        }
+
+        // Validate the original CRM domain.
+        const origin = new URL(payload.returnOrigin);
+
+        const isLocalhost = [
+            'localhost',
+            '127.0.0.1',
+        ].includes(origin.hostname);
+
+        if (
+            !isLocalhost &&
+            !origin.hostname.startsWith('crm.')
+        ) {
+            return null;
+        }
+
+        if (
+            process.env.NODE_ENV === 'production' &&
+            origin.protocol !== 'https:'
+        ) {
+            return null;
+        }
+
+        if (
+            origin.pathname !== '/' ||
+            origin.search ||
+            origin.hash ||
+            origin.username ||
+            origin.password
         ) {
             return null;
         }
 
         return payload;
+
     } catch {
         return null;
     }
 }
 
-function redirectToEmail(request, status, message = '') {
-    const url = new URL('/email', request.url);
+function redirectToEmail(origin, status, message = '') {
+    const safeOrigin = origin || 'https://crm.inquirybazaar.com';
+
+    const url = new URL('/email', safeOrigin);
 
     url.searchParams.set('gmail', status);
 
@@ -68,20 +110,12 @@ function redirectToEmail(request, status, message = '') {
         url.searchParams.set('message', message);
     }
 
-    const response = NextResponse.redirect(url);
-
-    response.cookies.set('gmail_oauth_state', '', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 0,
-    });
-
-    return response;
+    return NextResponse.redirect(url);
 }
 
 export async function GET(request) {
+    let returnOrigin = 'https://crm.inquirybazaar.com';
+
     try {
         const { searchParams } = new URL(request.url);
 
@@ -89,24 +123,23 @@ export async function GET(request) {
         const state = searchParams.get('state');
         const googleError = searchParams.get('error');
 
-        // Verify signed OAuth state and recover employee identity
-        const signedState = request.cookies.get(
-            'gmail_oauth_state'
-        )?.value;
-
-        const oauthUser = verifyState(signedState, state);
+        // Verify signed state received directly from Google.
+        const oauthUser = verifyState(state);
 
         if (!oauthUser) {
             return redirectToEmail(
-                request,
+                returnOrigin,
                 'error',
                 'Invalid or expired Google authorization session. Please connect again.'
             );
         }
 
+        // Recover original client domain.
+        returnOrigin = oauthUser.returnOrigin;
+
         if (googleError) {
             return redirectToEmail(
-                request,
+                returnOrigin,
                 'error',
                 'Gmail connection was cancelled.'
             );
@@ -114,7 +147,7 @@ export async function GET(request) {
 
         if (!code) {
             return redirectToEmail(
-                request,
+                returnOrigin,
                 'error',
                 'Google authorization code is missing.'
             );
@@ -128,20 +161,16 @@ export async function GET(request) {
             process.env.GOOGLE_EMAIL_REDIRECT_URI
         );
 
-        // Exchange authorization code for tokens
+        // Exchange Google authorization code.
         const { tokens } = await oauth2Client.getToken(code);
 
         oauth2Client.setCredentials(tokens);
 
         if (!tokens.access_token) {
-            return redirectToEmail(
-                request,
-                'error',
-                'Google did not provide an access token.'
-            );
+            throw new Error('Google did not provide an access token.');
         }
 
-        // Get Google account profile
+        // Get Google account profile.
         const oauth2 = google.oauth2({
             auth: oauth2Client,
             version: 'v2',
@@ -150,22 +179,18 @@ export async function GET(request) {
         const { data: profile } = await oauth2.userinfo.get();
 
         if (!profile.email || profile.verified_email === false) {
-            return redirectToEmail(
-                request,
-                'error',
-                'Unable to verify your Google email address.'
-            );
+            throw new Error('Unable to verify your Google email address.');
         }
 
-        // Find this employee's existing Gmail account
+        // Find existing Gmail account for this employee.
         const existingAccount = await GoogleEmailAccount.findOne({
             userId: oauthUser.userId,
             companyId: oauthUser.companyId,
         }).select('+refreshToken');
 
-        // Reuse refresh token if Google does not return a new one
         let refreshToken = tokens.refresh_token;
 
+        // Reuse existing refresh token when Google does not return a new one.
         if (!refreshToken && existingAccount?.refreshToken) {
             refreshToken = decryptEmailToken(
                 existingAccount.refreshToken
@@ -173,10 +198,8 @@ export async function GET(request) {
         }
 
         if (!refreshToken) {
-            return redirectToEmail(
-                request,
-                'error',
-                'Google did not provide a refresh token. Please reconnect and grant offline access.'
+            throw new Error(
+                'Google did not provide a refresh token. Please reconnect Gmail.'
             );
         }
 
@@ -190,18 +213,23 @@ export async function GET(request) {
                     userId: oauthUser.userId,
                     companyId: oauthUser.companyId,
                     email: profile.email.toLowerCase(),
+
                     accessToken: encryptEmailToken(
                         tokens.access_token
                     ),
+
                     refreshToken: encryptEmailToken(
                         refreshToken
                     ),
+
                     expiryDate: tokens.expiry_date
                         ? new Date(tokens.expiry_date)
                         : null,
+
                     scopes: tokens.scope
                         ? tokens.scope.split(' ')
                         : [],
+
                     isConnected: true,
                 },
             },
@@ -213,14 +241,18 @@ export async function GET(request) {
             }
         );
 
-        return redirectToEmail(request, 'connected');
+        return redirectToEmail(returnOrigin, 'connected');
+
     } catch (error) {
-        console.error('GMAIL CALLBACK ERROR:', error.message);
+        console.error(
+            'GMAIL CALLBACK ERROR:',
+            error.message
+        );
 
         return redirectToEmail(
-            request,
+            returnOrigin,
             'error',
-            'Unable to connect Gmail. Please try again.'
+            error.message || 'Unable to connect Gmail. Please try again.'
         );
     }
 }

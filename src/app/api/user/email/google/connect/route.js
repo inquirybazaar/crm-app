@@ -32,13 +32,41 @@ function signState(payload) {
     return `${encoded}.${signature}`;
 }
 
+function getTenantOrigin(request) {
+    const url = new URL(request.url);
+
+    const isLocalhost = [
+        'localhost',
+        '127.0.0.1',
+    ].includes(url.hostname);
+
+    if (
+        !isLocalhost &&
+        !url.hostname.startsWith('crm.')
+    ) {
+        throw new Error('Invalid CRM domain.');
+    }
+
+    if (
+        process.env.NODE_ENV === 'production' &&
+        url.protocol !== 'https:'
+    ) {
+        throw new Error('HTTPS is required.');
+    }
+
+    return url.origin;
+}
+
 export async function GET(request) {
     try {
         const user = await getCurrentUser(request);
 
-        if (!user || !user.companyId || !user._id) {
+        if (!user?._id || !user?.companyId) {
             return NextResponse.json(
-                { success: false, message: 'Unauthorized' },
+                {
+                    success: false,
+                    message: 'Unauthorized',
+                },
                 { status: 401 }
             );
         }
@@ -48,14 +76,10 @@ export async function GET(request) {
         const redirectUri = process.env.GOOGLE_EMAIL_REDIRECT_URI;
 
         if (!clientId || !clientSecret || !redirectUri) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: 'Google OAuth configuration is missing.',
-                },
-                { status: 500 }
-            );
+            throw new Error('Google OAuth configuration is missing.');
         }
+
+        const tenantOrigin = getTenantOrigin(request);
 
         const oauth2Client = new google.auth.OAuth2(
             clientId,
@@ -63,12 +87,11 @@ export async function GET(request) {
             redirectUri
         );
 
-        const state = crypto.randomBytes(32).toString('hex');
-
-        const signedState = signState({
-            state,
+        const state = signState({
             userId: user._id.toString(),
             companyId: user.companyId.toString(),
+            returnOrigin: tenantOrigin,
+            nonce: crypto.randomBytes(32).toString('hex'),
             createdAt: Date.now(),
         });
 
@@ -80,19 +103,8 @@ export async function GET(request) {
             include_granted_scopes: true,
         });
 
-        // Redirect directly to Google OAuth
-        const response = NextResponse.redirect(authUrl);
-
-        // Save signed state for callback verification
-        response.cookies.set('gmail_oauth_state', signedState, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            path: '/',
-            maxAge: 10 * 60,
-        });
-
-        return response;
+        // No cookie required. State is cryptographically signed.
+        return NextResponse.redirect(authUrl);
 
     } catch (error) {
         console.error('GMAIL CONNECT ERROR:', error.message);
