@@ -1,715 +1,463 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+
 import {
-    Mail, Search, Plus, Star, Send, FileText, Archive, Trash2,
-    Inbox, RefreshCw, MoreHorizontal, ChevronLeft, Settings,
-    Menu, X, Loader2, ShieldCheck, CheckCircle2, Sparkles,
-    PenLine, MailOpen, AlertCircle
+    Mail,
+    Menu,
+    Loader2,
+    RefreshCw,
+    ShieldCheck,
+    AlertCircle,
+    ArrowLeft,
 } from 'lucide-react';
 
-const folders = [
-    { label: 'Inbox', icon: Inbox },
-    { label: 'Starred', icon: Star },
-    { label: 'Sent', icon: Send },
-    { label: 'Drafts', icon: FileText },
-    { label: 'Archived', icon: Archive },
-    { label: 'Trash', icon: Trash2 },
-];
-
-const folderValues = {
-    Inbox: 'inbox',
-    Starred: 'starred',
-    Sent: 'sent',
-    Drafts: 'drafts',
-    Archived: 'archived',
-    Trash: 'trash',
-};
-
-const inputClass =
-    'bg-surface border-app text-app placeholder:text-muted w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500';
+import EmailSidebar from './components/EmailSidebar';
+import EmailToolbar from './components/EmailToolbar';
+import EmailList from './components/EmailList';
+import EmailDetail from './components/EmailDetail';
+import ComposeEmail from './components/ComposeEmail';
 
 export default function Email() {
-    const [activeFolder, setActiveFolder] = useState('Inbox');
+    const [activeFolder, setActiveFolder] = useState('inbox');
+
+    const [emails, setEmails] = useState([]);
+    const [selectedEmail, setSelectedEmail] = useState(null);
+
     const [search, setSearch] = useState('');
-    const [messages, setMessages] = useState([]);
-    const [email, setEmail] = useState('');
+
     const [connected, setConnected] = useState(false);
+    const [accountEmail, setAccountEmail] = useState('');
+
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-    const [connecting, setConnecting] = useState(false);
-    const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [error, setError] = useState('');
-    const [showCompose, setShowCompose] = useState(false);
-    const [composeLoading, setComposeLoading] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+
     const [nextPageToken, setNextPageToken] = useState(null);
-    const [searchTimeout, setSearchTimeout] = useState(null);
+    const [pageTokens, setPageTokens] = useState([null]);
+    const [currentPage, setCurrentPage] = useState(1);
 
-    const [composeData, setComposeData] = useState({
-        to: '',
-        cc: '',
-        bcc: '',
-        subject: '',
-        message: '',
-    });
+    const [total, setTotal] = useState(0);
 
-    const [showCc, setShowCc] = useState(false);
-    const [showBcc, setShowBcc] = useState(false);
+    const [showCompose, setShowCompose] = useState(false);
+    const [replyEmail, setReplyEmail] = useState(null);
+    const [forwardEmail, setForwardEmail] = useState(null);
+
+    const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+    const [error, setError] = useState('');
+
+    const searchTimeout = useRef(null);
 
     const fetchEmails = useCallback(async ({
-        showLoader = true,
-        pageToken = '',
+        folder = activeFolder,
+        searchValue = search,
+        pageToken = null,
+        append = false,
+        isRefresh = false,
     } = {}) => {
         try {
-            if (showLoader) setLoading(true);
-            else setRefreshing(true);
+            if (append) {
+                setLoadingMore(true);
+            } else if (isRefresh) {
+                setRefreshing(true);
+            } else {
+                setLoading(true);
+            }
 
             setError('');
 
-            const { data } = await axios.get('/api/user/email', {
+            const response = await axios.get('/api/user/email', {
                 params: {
-                    folder: folderValues[activeFolder],
-                    search: search.trim(),
-                    pageToken: pageToken || undefined,
+                    folder,
+                    search: searchValue,
+                    ...(pageToken ? { pageToken } : {}),
                 },
             });
 
+            const data = response.data;
+
             if (!data.success) {
-                throw new Error(data.message || 'Unable to load emails');
+                throw new Error(
+                    data.message || 'Unable to fetch emails'
+                );
             }
 
-            setConnected(data.connected);
-            setEmail(data.email || '');
-            setMessages((prev) =>
-                pageToken ? [...prev, ...(data.messages || [])] : data.messages || []
-            );
-            setNextPageToken(data.nextPageToken || null);
-        } catch (err) {
-            const status = err.response?.status;
-
-            if (status === 404) {
+            if (data.connected === false) {
                 setConnected(false);
-                setMessages([]);
-                setEmail('');
+                setEmails([]);
+                setAccountEmail('');
+                return;
+            }
+
+            setConnected(true);
+            setAccountEmail(data.account?.email || '');
+
+            setEmails((previous) =>
+                append
+                    ? [...previous, ...(data.messages || [])]
+                    : data.messages || []
+            );
+
+            setNextPageToken(data.nextPageToken || null);
+
+            setTotal(data.resultSizeEstimate || 0);
+        } catch (err) {
+            console.error('FETCH EMAILS ERROR:', err);
+
+            const message =
+                err.response?.data?.message ||
+                err.message ||
+                'Failed to load emails';
+
+            setError(message);
+
+            if (
+                err.response?.status === 401 ||
+                message.toLowerCase().includes('not connected')
+            ) {
+                setConnected(false);
             } else {
-                const message =
-                    err.response?.data?.message ||
-                    err.message ||
-                    'Unable to load emails';
-
-                setError(message);
-
-                if (showLoader) {
-                    toast.error(message);
-                }
+                toast.error(message);
             }
         } finally {
             setLoading(false);
             setRefreshing(false);
+            setLoadingMore(false);
         }
     }, [activeFolder, search]);
 
+    // Initial fetch and folder/search changes.
     useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        const gmailStatus = params.get('gmail');
-        const message = params.get('message');
+        fetchEmails({
+            folder: activeFolder,
+            searchValue: search,
+        });
+    }, [activeFolder, fetchEmails, search]);
+
+    // Gmail OAuth callback status.
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        const gmailStatus = url.searchParams.get('gmail');
 
         if (gmailStatus === 'connected') {
-            toast.success('Gmail connected successfully!');
-        } else if (gmailStatus === 'error') {
-            toast.error(message || 'Unable to connect Gmail');
+            toast.success('Gmail connected successfully');
+            url.searchParams.delete('gmail');
+            url.searchParams.delete('message');
+
+            window.history.replaceState({}, '', url.pathname);
+            fetchEmails({ folder: activeFolder, searchValue: search });
         }
 
-        if (gmailStatus) {
-            window.history.replaceState({}, '', '/email');
+        if (gmailStatus === 'error') {
+            toast.error(
+                url.searchParams.get('message') ||
+                'Gmail connection failed'
+            );
+
+            url.searchParams.delete('gmail');
+            url.searchParams.delete('message');
+
+            window.history.replaceState({}, '', url.pathname);
         }
     }, []);
 
+    // Clean up search timeout.
     useEffect(() => {
-        fetchEmails();
-
         return () => {
-            if (searchTimeout) clearTimeout(searchTimeout);
+            if (searchTimeout.current) {
+                clearTimeout(searchTimeout.current);
+            }
         };
-    }, [activeFolder, fetchEmails]);
+    }, []);
 
     const handleSearch = (value) => {
         setSearch(value);
-
-        if (searchTimeout) clearTimeout(searchTimeout);
-
-        const timeout = setTimeout(() => {
-            fetchEmails({ showLoader: true });
-        }, 500);
-
-        setSearchTimeout(timeout);
+        setCurrentPage(1);
+        setPageTokens([null]);
     };
 
-    const connectGmail = async () => {
-        try {
-            setConnecting(true);
-
-            const { data } = await axios.get(
-                '/api/user/email/google/connect'
-            );
-
-            if (!data.success || !data.authUrl) {
-                throw new Error(data.message || 'Unable to connect Gmail');
-            }
-
-            window.location.href = data.authUrl;
-        } catch (err) {
-            toast.error(
-                err.response?.data?.message ||
-                err.message ||
-                'Unable to connect Gmail'
-            );
-
-            setConnecting(false);
-        }
+    const handleFolderChange = (folder) => {
+        setActiveFolder(folder);
+        setSelectedEmail(null);
+        setCurrentPage(1);
+        setPageTokens([null]);
+        setNextPageToken(null);
     };
 
-    const handleComposeChange = (e) => {
-        const { name, value } = e.target;
+    const handleNextPage = async () => {
+        if (!nextPageToken || loadingMore) return;
 
-        setComposeData((prev) => ({
-            ...prev,
-            [name]: value,
-        }));
-    };
+        const nextTokens = [...pageTokens, nextPageToken];
 
-    const handleCompose = async (e) => {
-        e.preventDefault();
+        setPageTokens(nextTokens);
+        setCurrentPage((previous) => previous + 1);
 
-        if (!connected) {
-            toast.error('Please connect Gmail first.');
-            return;
-        }
-
-        toast.error('The Gmail send API has not been implemented yet.');
-    };
-
-    const formatDate = (date) => {
-        if (!date) return '';
-
-        const parsed = new Date(date);
-
-        if (Number.isNaN(parsed.getTime())) return '';
-
-        const today = new Date();
-
-        if (parsed.toDateString() === today.toDateString()) {
-            return parsed.toLocaleTimeString('en-IN', {
-                hour: '2-digit',
-                minute: '2-digit',
-            });
-        }
-
-        return parsed.toLocaleDateString('en-IN', {
-            day: '2-digit',
-            month: 'short',
+        await fetchEmails({
+            folder: activeFolder,
+            searchValue: search,
+            pageToken: nextPageToken,
         });
     };
 
-    const getSenderName = (from) => {
-        if (!from) return 'Unknown sender';
+    const handlePreviousPage = async () => {
+        if (currentPage <= 1) return;
 
-        const match = from.match(/^"?([^"<]+)"?\s*<?/);
+        const previousTokens = pageTokens.slice(0, -1);
+        const previousToken =
+            previousTokens[previousTokens.length - 1] || null;
 
-        return match?.[1]?.trim() || from;
+        setPageTokens(previousTokens);
+        setCurrentPage((previous) => previous - 1);
+
+        await fetchEmails({
+            folder: activeFolder,
+            searchValue: search,
+            pageToken: previousToken,
+        });
     };
 
-    const getSenderEmail = (from) => {
-        if (!from) return '';
-
-        const match = from.match(/<([^>]+)>/);
-
-        return match?.[1] || from;
+    const handleOpenEmail = (email) => {
+        setSelectedEmail(email);
     };
 
-    const loadMore = () => {
-        if (nextPageToken) {
-            fetchEmails({
-                showLoader: false,
-                pageToken: nextPageToken,
+    const handleStar = async (email, shouldStar) => {
+        try {
+            await axios.post('/api/user/email/action', {
+                id: email.id,
+                action: shouldStar ? 'star' : 'unstar',
+            });
+
+            setEmails((previous) =>
+                previous.map((item) =>
+                    item.id === email.id
+                        ? { ...item, isStarred: shouldStar }
+                        : item
+                )
+            );
+        } catch (err) {
+            toast.error(
+                err.response?.data?.message ||
+                'Unable to update star'
+            );
+        }
+    };
+
+    const handleEmailAction = async (action, email) => {
+        setSelectedEmail(null);
+
+        setEmails((previous) =>
+            previous.filter((item) => item.id !== email.id)
+        );
+
+        await fetchEmails({
+            folder: activeFolder,
+            searchValue: search,
+        });
+    };
+
+    const handleCompose = () => {
+        setReplyEmail(null);
+        setForwardEmail(null);
+        setShowCompose(true);
+    };
+
+    const handleReply = (email) => {
+        setReplyEmail(email);
+        setForwardEmail(null);
+        setShowCompose(true);
+    };
+
+    const handleForward = (email) => {
+        setForwardEmail(email);
+        setReplyEmail(null);
+        setShowCompose(true);
+    };
+
+    const handleSent = async () => {
+        setShowCompose(false);
+        setReplyEmail(null);
+        setForwardEmail(null);
+
+        if (activeFolder === 'sent') {
+            await fetchEmails({
+                folder: 'sent',
+                searchValue: search,
             });
         }
     };
 
+    const handleConnectGmail = () => {
+        window.location.href = '/api/user/email/google/connect';
+    };
+
+    const handleRefresh = () => {
+        fetchEmails({
+            folder: activeFolder,
+            searchValue: search,
+            isRefresh: true,
+        });
+    };
+
     return (
-        <div className="bg-surface text-app min-h-[calc(100vh-64px)] w-full min-w-0 overflow-x-clip p-3 sm:p-5 lg:p-6">
+        <div className="bg-app flex h-full min-h-0 overflow-hidden">
 
-            {/* HEADER */}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
-                        <Mail size={23} />
-                    </div>
+            {/* Sidebar */}
+            <EmailSidebar
+                activeFolder={activeFolder}
+                onFolderChange={handleFolderChange}
+                onCompose={handleCompose}
+                accountEmail={accountEmail}
+                connected={connected}
+                unreadCount={emails.filter((email) => email.isUnread).length}
+                sidebarOpen={sidebarOpen}
+                onClose={() => setSidebarOpen(false)}
+                collapsed={sidebarCollapsed}
+                onToggleCollapse={() => setSidebarCollapsed((previous) => !previous)}
+            />
 
-                    <div className="min-w-0">
-                        <h1 className="text-xl font-bold sm:text-2xl">Email</h1>
-                        <p className="text-muted mt-1 text-xs sm:text-sm">
-                            Manage your business emails in one place.
-                        </p>
-                    </div>
-                </div>
+            {/* Main content */}
+            <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
 
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => setShowCompose(true)}
-                        className="flex items-center gap-2 rounded-lg bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-600"
-                    >
-                        <Plus size={17} />
-                        Compose
-                    </button>
+                {/* Main header */}
+                <div className="border-app bg-app flex h-16 shrink-0 items-center justify-between border-b px-4 md:px-5">
 
-                    <button
-                        type="button"
-                        onClick={connectGmail}
-                        disabled={connecting}
-                        className="flex items-center gap-2 rounded-lg border border-app bg-app px-3 py-2.5 text-sm font-medium transition hover:bg-blue-500/5 disabled:opacity-60"
-                    >
-                        {connecting ? (
-                            <Loader2 size={17} className="animate-spin" />
-                        ) : (
-                            <Mail size={17} className="text-blue-500" />
-                        )}
-
-                        <span className="hidden sm:inline">
-                            {connecting ? 'Connecting...' : connected ? 'Reconnect Gmail' : 'Connect Gmail'}
-                        </span>
-                    </button>
-                </div>
-            </div>
-
-            {/* MAILBOX */}
-            <div className="bg-app border-app flex min-h-[calc(100vh-190px)] min-w-0 flex-col overflow-hidden rounded-2xl border shadow-sm lg:flex-row">
-
-                {sidebarOpen && (
-                    <div
-                        className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-                        onClick={() => setSidebarOpen(false)}
-                    />
-                )}
-
-                {/* SIDEBAR */}
-                <aside
-                    className={`border-app fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-app p-4 transition-transform duration-300 lg:relative lg:inset-auto lg:z-auto lg:w-60 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-                        }`}
-                >
-                    <div className="mb-6 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
-                                <Mail size={19} />
-                            </div>
-                            <span className="font-bold">Mailbox</span>
-                        </div>
+                    <div className="flex min-w-0 items-center gap-3">
 
                         <button
-                            type="button"
-                            onClick={() => setSidebarOpen(false)}
-                            className="text-muted rounded-lg p-2 hover:bg-blue-500/10 lg:hidden"
-                        >
-                            <X size={18} />
-                        </button>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setShowCompose(true);
-                            setSidebarOpen(false);
-                        }}
-                        className="mb-6 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-600"
-                    >
-                        <PenLine size={17} />
-                        Compose email
-                    </button>
-
-                    <p className="text-muted mb-3 px-3 text-[10px] font-semibold tracking-widest uppercase">
-                        Mail folders
-                    </p>
-
-                    <nav className="space-y-1">
-                        {folders.map(({ label, icon: Icon }) => (
-                            <button
-                                key={label}
-                                type="button"
-                                onClick={() => {
-                                    setActiveFolder(label);
-                                    setSidebarOpen(false);
-                                }}
-                                className={`flex w-full items-center rounded-lg px-3 py-2.5 text-sm transition ${activeFolder === label
-                                        ? 'bg-blue-500/10 font-semibold text-blue-500'
-                                        : 'text-muted hover:bg-blue-500/5 hover:text-app'
-                                    }`}
-                            >
-                                <span className="flex items-center gap-3">
-                                    <Icon size={17} />
-                                    {label}
-                                </span>
-                            </button>
-                        ))}
-                    </nav>
-
-                    <div className="mt-auto space-y-3">
-                        <div className="border-app rounded-xl border p-3">
-                            <div className="mb-2 flex items-center gap-2">
-                                <ShieldCheck size={17} className="text-emerald-500" />
-                                <span className="text-xs font-semibold">
-                                    {connected ? 'Gmail connected' : 'Secure connection'}
-                                </span>
-                            </div>
-
-                            <p className="text-muted break-all text-[11px] leading-5">
-                                {connected
-                                    ? email
-                                    : 'Connect your Google account to securely manage emails from your CRM.'}
-                            </p>
-                        </div>
-
-                        <button
-                            type="button"
-                            className="text-muted hover:text-app flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition hover:bg-blue-500/5"
-                        >
-                            <Settings size={17} />
-                            Email settings
-                        </button>
-                    </div>
-                </aside>
-
-                {/* MAIN CONTENT */}
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-
-                    {/* TOOLBAR */}
-                    <div className="border-app flex flex-wrap items-center gap-3 border-b p-3 sm:p-4">
-                        <button
-                            type="button"
                             onClick={() => setSidebarOpen(true)}
-                            className="text-muted rounded-lg p-2 transition hover:bg-blue-500/10 lg:hidden"
+                            className="hover-app rounded-lg p-2 lg:hidden"
                         >
-                            <Menu size={19} />
+                            <Menu size={20} />
                         </button>
 
-                        <div className="relative min-w-0 flex-1">
-                            <Search
-                                size={17}
-                                className="text-muted absolute top-1/2 left-3 -translate-y-1/2"
-                            />
-
-                            <input
-                                type="search"
-                                value={search}
-                                onChange={(e) => handleSearch(e.target.value)}
-                                placeholder="Search emails..."
-                                className="bg-surface border-app text-app placeholder:text-muted w-full rounded-lg border py-2.5 pr-3 pl-10 text-sm outline-none transition focus:border-blue-500"
-                            />
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() => fetchEmails({ showLoader: false })}
-                            disabled={refreshing || loading}
-                            className="text-muted rounded-lg p-2.5 transition hover:bg-blue-500/10 hover:text-blue-500 disabled:opacity-50"
-                            title="Refresh emails"
-                        >
-                            <RefreshCw
-                                size={17}
-                                className={refreshing ? 'animate-spin' : ''}
-                            />
-                        </button>
-
-                        <button
-                            type="button"
-                            className="text-muted rounded-lg p-2.5 transition hover:bg-blue-500/10 hover:text-blue-500"
-                            title="More options"
-                        >
-                            <MoreHorizontal size={19} />
-                        </button>
-                    </div>
-
-                    {/* MAILBOX TITLE */}
-                    <div className="border-app flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-6">
-                        <div className="min-w-0">
-                            <h2 className="text-base font-semibold">{activeFolder}</h2>
-
-                            <p className="text-muted mt-1 truncate text-xs">
-                                {connected ? email : 'Your email messages'}
-                            </p>
-                        </div>
-
-                        <span className="text-muted shrink-0 rounded-lg bg-surface px-3 py-1.5 text-xs">
-                            {messages.length} messages
-                        </span>
-                    </div>
-
-                    {/* EMAIL LIST */}
-                    <div className="flex-1">
-                        {loading ? (
-                            <div className="flex min-h-[400px] flex-col items-center justify-center gap-3">
-                                <Loader2 size={30} className="animate-spin text-blue-500" />
-                                <p className="text-muted text-sm">Loading your emails...</p>
-                            </div>
-                        ) : !connected ? (
-                            <div className="flex min-h-[450px] flex-col items-center justify-center px-5 py-14 text-center">
-                                <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-blue-500/10">
-                                    <Mail size={42} className="text-blue-500" />
-                                </div>
-
-                                <span className="mb-3 inline-flex items-center gap-2 rounded-full bg-blue-500/10 px-3 py-1.5 text-[11px] font-semibold text-blue-500">
-                                    <Sparkles size={13} />
-                                    CRM EMAIL INTEGRATION
-                                </span>
-
-                                <h2 className="text-xl font-bold sm:text-2xl">
-                                    Connect your Gmail account
-                                </h2>
-
-                                <p className="text-muted mt-3 max-w-md text-sm leading-6">
-                                    Access your inbox, send emails and manage customer conversations directly from your CRM.
-                                </p>
-
-                                <button
-                                    type="button"
-                                    onClick={connectGmail}
-                                    disabled={connecting}
-                                    className="mt-7 flex items-center gap-3 rounded-xl bg-blue-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-600 disabled:opacity-60"
-                                >
-                                    {connecting
-                                        ? <Loader2 size={19} className="animate-spin" />
-                                        : <Mail size={19} />}
-                                    {connecting ? 'Connecting...' : 'Connect Google Account'}
-                                </button>
-                            </div>
-                        ) : error ? (
-                            <div className="flex min-h-[350px] flex-col items-center justify-center px-5 text-center">
-                                <AlertCircle size={35} className="mb-3 text-red-500" />
-                                <p className="text-sm font-semibold">Unable to load emails</p>
-                                <p className="text-muted mt-2 max-w-md text-xs">{error}</p>
-
-                                <button
-                                    type="button"
-                                    onClick={() => fetchEmails()}
-                                    className="mt-4 rounded-lg bg-blue-500 px-4 py-2 text-sm text-white"
-                                >
-                                    Try again
-                                </button>
-                            </div>
-                        ) : messages.length === 0 ? (
-                            <div className="flex min-h-[350px] flex-col items-center justify-center px-5 text-center">
-                                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-500/10">
-                                    <MailOpen size={30} className="text-blue-500" />
-                                </div>
-
-                                <h3 className="font-semibold">No emails found</h3>
-                                <p className="text-muted mt-2 text-sm">
-                                    {search
-                                        ? 'Try a different search.'
-                                        : `Your ${activeFolder.toLowerCase()} folder is empty.`}
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-app">
-                                {messages.map((message) => (
-                                    <div
-                                        key={message.id}
-                                        className={`group flex cursor-pointer items-start gap-3 px-4 py-4 transition hover:bg-blue-500/5 sm:px-6 ${message.isUnread ? 'bg-blue-500/[0.035]' : ''
-                                            }`}
-                                    >
-                                        <button
-                                            type="button"
-                                            onClick={(e) => e.stopPropagation()}
-                                            className={`mt-1 shrink-0 ${message.isStarred
-                                                    ? 'text-yellow-500'
-                                                    : 'text-muted hover:text-yellow-500'
-                                                }`}
-                                            title={message.isStarred ? 'Starred' : 'Not starred'}
-                                        >
-                                            <Star
-                                                size={17}
-                                                fill={message.isStarred ? 'currentColor' : 'none'}
-                                            />
-                                        </button>
-
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <div className="flex min-w-0 items-center gap-2">
-                                                    <span className={`truncate text-sm ${message.isUnread ? 'font-bold' : 'font-medium'
-                                                        }`}>
-                                                        {getSenderName(message.from)}
-                                                    </span>
-
-                                                    {message.isUnread && (
-                                                        <span className="h-2 w-2 shrink-0 rounded-full bg-blue-500" />
-                                                    )}
-                                                </div>
-
-                                                <span className="text-muted shrink-0 text-[11px]">
-                                                    {formatDate(message.date)}
-                                                </span>
-                                            </div>
-
-                                            <p className={`mt-1 truncate text-sm ${message.isUnread ? 'font-semibold' : ''
-                                                }`}>
-                                                {message.subject}
-                                            </p>
-
-                                            <p className="text-muted mt-1 line-clamp-1 text-xs">
-                                                {message.snippet}
-                                            </p>
-
-                                            <p className="text-muted mt-1 truncate text-[10px]">
-                                                {getSenderEmail(message.from)}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                        {selectedEmail && (
+                            <button
+                                onClick={() => setSelectedEmail(null)}
+                                className="hover-app rounded-lg p-2"
+                                title="Back to emails"
+                            >
+                                <ArrowLeft size={18} />
+                            </button>
                         )}
 
-                        {connected && nextPageToken && !loading && (
-                            <div className="border-app border-t p-4 text-center">
-                                <button
-                                    type="button"
-                                    onClick={loadMore}
-                                    disabled={refreshing}
-                                    className="rounded-lg border border-app px-5 py-2 text-sm font-medium transition hover:bg-blue-500/5 disabled:opacity-50"
-                                >
-                                    {refreshing ? 'Loading...' : 'Load more emails'}
-                                </button>
-                            </div>
-                        )}
+                        <h1 className="text-app truncate text-lg font-bold">
+                            {selectedEmail
+                                ? 'Email Details'
+                                : activeFolder.charAt(0).toUpperCase() +
+                                activeFolder.slice(1)}
+                        </h1>
                     </div>
 
-                    <div className="border-app text-muted border-t px-4 py-3 text-center text-[11px]">
-                        {connected
-                            ? `Connected securely with ${email}`
-                            : 'Connect Gmail to manage your business emails.'}
-                    </div>
+                    <button
+                        onClick={handleRefresh}
+                        disabled={refreshing || loading}
+                        className="hover-app text-muted rounded-lg p-2 disabled:opacity-50"
+                        title="Refresh"
+                    >
+                        <RefreshCw
+                            size={18}
+                            className={refreshing ? 'animate-spin' : ''}
+                        />
+                    </button>
                 </div>
-            </div>
 
-            {/* COMPOSE MODAL */}
-            {showCompose && (
-                <div
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 sm:p-5"
-                    onMouseDown={(e) => {
-                        if (e.target === e.currentTarget) {
-                            setShowCompose(false);
-                        }
-                    }}
-                >
-                    <div className="bg-app border-app max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border shadow-2xl">
-                        <div className="border-app sticky top-0 flex items-center justify-between border-b bg-app px-5 py-4">
-                            <div className="flex items-center gap-2">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500">
-                                    <PenLine size={18} />
-                                </div>
+                {!connected && !loading ? (
+                    <div className="flex flex-1 items-center justify-center p-5">
 
-                                <div>
-                                    <h2 className="text-sm font-semibold">New message</h2>
-                                    <p className="text-muted text-[10px]">
-                                        {connected ? `Sending from ${email}` : 'Gmail is not connected'}
-                                    </p>
-                                </div>
+                        <div className="bg-card border-app w-full max-w-lg rounded-2xl border p-8 text-center">
+
+                            <div className="bg-primary/10 text-primary mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl">
+                                <Mail size={32} />
                             </div>
+
+                            <h2 className="text-app text-xl font-bold">
+                                Connect your Gmail
+                            </h2>
+
+                            <p className="text-muted mt-3 text-sm leading-6">
+                                Connect your personal Gmail account to
+                                send and receive emails directly from
+                                your CRM.
+                            </p>
 
                             <button
-                                type="button"
-                                onClick={() => setShowCompose(false)}
-                                className="text-muted rounded-lg p-2 transition hover:bg-red-500/10 hover:text-red-500"
+                                onClick={handleConnectGmail}
+                                className="btn-primary mt-6 inline-flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-semibold"
                             >
-                                <X size={19} />
+                                <ShieldCheck size={18} />
+                                Connect Gmail
                             </button>
+
+                            {error && (
+                                <p className="text-red-500 mt-4 flex items-center justify-center gap-2 text-xs">
+                                    <AlertCircle size={15} />
+                                    {error}
+                                </p>
+                            )}
                         </div>
-
-                        <form onSubmit={handleCompose} className="space-y-4 p-5">
-                            <div>
-                                <div className="flex items-center justify-between">
-                                    <label className="text-muted mb-2 block text-xs font-medium">To</label>
-
-                                    <div className="mb-2 flex gap-3">
-                                        <button type="button" onClick={() => setShowCc(!showCc)} className="text-muted text-[11px] hover:text-blue-500">Cc</button>
-                                        <button type="button" onClick={() => setShowBcc(!showBcc)} className="text-muted text-[11px] hover:text-blue-500">Bcc</button>
-                                    </div>
-                                </div>
-
-                                <input
-                                    type="email"
-                                    name="to"
-                                    required
-                                    value={composeData.to}
-                                    onChange={handleComposeChange}
-                                    placeholder="recipient@example.com"
-                                    className={inputClass}
-                                />
-                            </div>
-
-                            {showCc && (
-                                <div>
-                                    <label className="text-muted mb-2 block text-xs font-medium">Cc</label>
-                                    <input name="cc" value={composeData.cc} onChange={handleComposeChange} placeholder="CC recipients" className={inputClass} />
-                                </div>
-                            )}
-
-                            {showBcc && (
-                                <div>
-                                    <label className="text-muted mb-2 block text-xs font-medium">Bcc</label>
-                                    <input name="bcc" value={composeData.bcc} onChange={handleComposeChange} placeholder="BCC recipients" className={inputClass} />
-                                </div>
-                            )}
-
-                            <div>
-                                <label className="text-muted mb-2 block text-xs font-medium">Subject</label>
-                                <input
-                                    name="subject"
-                                    required
-                                    value={composeData.subject}
-                                    onChange={handleComposeChange}
-                                    placeholder="Enter email subject"
-                                    className={inputClass}
-                                />
-                            </div>
-
-                            <div>
-                                <label className="text-muted mb-2 block text-xs font-medium">Message</label>
-                                <textarea
-                                    name="message"
-                                    required
-                                    rows={9}
-                                    value={composeData.message}
-                                    onChange={handleComposeChange}
-                                    placeholder="Write your message here..."
-                                    className={`${inputClass} resize-y`}
-                                />
-                            </div>
-
-                            <div className="border-app flex flex-wrap items-center justify-end gap-3 border-t pt-4">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowCompose(false)}
-                                    className="rounded-lg border border-app px-4 py-2.5 text-sm"
-                                >
-                                    Cancel
-                                </button>
-
-                                <button
-                                    type="submit"
-                                    disabled={!connected || composeLoading}
-                                    className="flex items-center gap-2 rounded-lg bg-blue-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    <Send size={16} />
-                                    Send email
-                                </button>
-                            </div>
-                        </form>
                     </div>
-                </div>
-            )}
+                ) : (
+                    <>
+                        {!selectedEmail && (
+                            <EmailToolbar
+                                search={search}
+                                onSearchChange={handleSearch}
+                                onRefresh={handleRefresh}
+                                refreshing={refreshing}
+                                total={total}
+                                currentPage={currentPage}
+                                hasNextPage={!!nextPageToken}
+                                onPreviousPage={handlePreviousPage}
+                                onNextPage={handleNextPage}
+                                loading={loading}
+                            />
+                        )}
+
+                        <div className="min-h-0 flex-1 overflow-y-auto">
+
+                            {selectedEmail ? (
+                                <EmailDetail
+                                    emailId={selectedEmail.id}
+                                    onBack={() => setSelectedEmail(null)}
+                                    onReply={handleReply}
+                                    onForward={handleForward}
+                                    onAction={handleEmailAction}
+                                />
+                            ) : (
+                                <EmailList
+                                    emails={emails}
+                                    loading={loading}
+                                    refreshing={refreshing}
+                                    hasMore={!!nextPageToken}
+                                    loadingMore={loadingMore}
+                                    onOpen={handleOpenEmail}
+                                    onStar={handleStar}
+                                    onLoadMore={handleNextPage}
+                                    onRefresh={handleRefresh}
+                                />
+                            )}
+                        </div>
+                    </>
+                )}
+            </main>
+
+            {/* Compose modal */}
+            <ComposeEmail
+                isOpen={showCompose}
+                onClose={() => {
+                    setShowCompose(false);
+                    setReplyEmail(null);
+                    setForwardEmail(null);
+                }}
+                replyEmail={replyEmail}
+                forwardEmail={forwardEmail}
+                onSent={handleSent}
+            />
         </div>
     );
 }
