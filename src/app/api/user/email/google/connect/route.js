@@ -4,6 +4,8 @@ import { google } from 'googleapis';
 import crypto from 'crypto';
 
 import { getCurrentUser } from '@/utils/auth';
+import { connectDB } from '@/config/db';
+import Company from '@/models/company.model.js';
 
 const GMAIL_SCOPES = [
     'openid',
@@ -32,29 +34,25 @@ function signState(payload) {
     return `${encoded}.${signature}`;
 }
 
-function getTenantOrigin(request) {
-    const url = new URL(request.url);
-
-    const isLocalhost = [
-        'localhost',
-        '127.0.0.1',
-    ].includes(url.hostname);
-
-    if (
-        !isLocalhost &&
-        !url.hostname.startsWith('crm.')
-    ) {
-        throw new Error('Invalid CRM domain.');
+function getTenantOrigin(crmDomain) {
+    if (!crmDomain) {
+        throw new Error('Company CRM domain not found.');
     }
 
+    const hostname = crmDomain
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/\/+$/, '');
+
+    // Production CRM domains must be valid hostnames.
     if (
-        process.env.NODE_ENV === 'production' &&
-        url.protocol !== 'https:'
+        !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(hostname)
     ) {
-        throw new Error('HTTPS is required.');
+        throw new Error('Invalid company CRM domain.');
     }
 
-    return url.origin;
+    return `https://${hostname}`;
 }
 
 export async function GET(request) {
@@ -71,6 +69,23 @@ export async function GET(request) {
             );
         }
 
+        await connectDB();
+
+        // Get the authenticated user's actual company domain.
+        const company = await Company.findById(user.companyId)
+            .select('crmDomain status')
+            .lean();
+
+        if (!company) {
+            throw new Error('Company not found.');
+        }
+
+        if (company.status !== 'active') {
+            throw new Error('Your company account is not active.');
+        }
+
+        const tenantOrigin = getTenantOrigin(company.crmDomain);
+
         const clientId = process.env.GOOGLE_CLIENT_ID;
         const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
         const redirectUri = process.env.GOOGLE_EMAIL_REDIRECT_URI;
@@ -78,8 +93,6 @@ export async function GET(request) {
         if (!clientId || !clientSecret || !redirectUri) {
             throw new Error('Google OAuth configuration is missing.');
         }
-
-        const tenantOrigin = getTenantOrigin(request);
 
         const oauth2Client = new google.auth.OAuth2(
             clientId,
@@ -103,11 +116,10 @@ export async function GET(request) {
             include_granted_scopes: true,
         });
 
-        // No cookie required. State is cryptographically signed.
         return NextResponse.redirect(authUrl);
 
     } catch (error) {
-        console.error('GMAIL CONNECT ERROR:', error.message);
+        console.error('GMAIL CONNECT ERROR:', error);
 
         return NextResponse.json(
             {
