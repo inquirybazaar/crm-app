@@ -292,7 +292,7 @@ export default function Email() {
     };
 
     const handleConnectGmail = () => {
-        window.location.href = '/api/user/email/google/connect';
+        window.location.assign('/api/user/email/google/connect');
     };
 
     const handleRefresh = () => {

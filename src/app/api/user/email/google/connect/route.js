@@ -20,7 +20,9 @@ function signState(payload) {
         throw new Error('Email encryption key is missing or invalid.');
     }
 
-    const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const encoded = Buffer
+        .from(JSON.stringify(payload))
+        .toString('base64url');
 
     const signature = crypto
         .createHmac('sha256', Buffer.from(key, 'hex'))
@@ -78,11 +80,10 @@ export async function GET(request) {
             include_granted_scopes: true,
         });
 
-        const response = NextResponse.json({
-            success: true,
-            authUrl,
-        });
+        // Redirect directly to Google OAuth
+        const response = NextResponse.redirect(authUrl);
 
+        // Save signed state for callback verification
         response.cookies.set('gmail_oauth_state', signedState, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
@@ -92,6 +93,7 @@ export async function GET(request) {
         });
 
         return response;
+
     } catch (error) {
         console.error('GMAIL CONNECT ERROR:', error.message);
 
